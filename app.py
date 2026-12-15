@@ -1,6 +1,5 @@
 import os
 import subprocess
-import sys
 import tarfile
 import tempfile
 import urllib.request
@@ -42,23 +41,29 @@ def ensure_graph_snapshot() -> None:
 
     print("[nexus] Extracting CSR binaries & AS topology...", flush=True)
     with tarfile.open(archive_path, "r:gz") as tar:
-        tar.extractall(path=GRAPH_DIR)
+        tar.extractall(path=GRAPH_DIR, filter="data")
     archive_path.unlink(missing_ok=True)
 
 
 ensure_cpp_engine()
 ensure_graph_snapshot()
 
-# Import backend only after the C++ .so and CSR binaries exist on disk
-import gradio as gr
+# Report startup on ZeroGPU Spaces when running standalone FastAPI without Blocks.launch()
+try:
+    import spaces
+
+    @spaces.GPU(duration=5)
+    def _zerogpu_ready() -> bool:
+        return True
+
+    if hasattr(spaces, "zero") and hasattr(spaces.zero, "startup"):
+        if not hasattr(spaces.zero, "zerogpu_mode_enabled") or spaces.zero.zerogpu_mode_enabled():
+            spaces.zero.startup()
+except Exception:
+    pass
+
 import uvicorn
-from backend.app import app as fastapi_app
-
-# Mount a minimal Gradio page at /gradio for SDK compatibility while keeping / on your Canvas UI
-with gr.Blocks(title="Project Nexus Status") as status_blocks:
-    gr.Markdown("### Project Nexus API is running. Open `/` for the interactive Canvas UI.")
-
-app = gr.mount_gradio_app(fastapi_app, status_blocks, path="/gradio")
+from backend.app import app
 
 if __name__ == "__main__":
     uvicorn.run(
