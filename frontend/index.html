@@ -70,6 +70,7 @@
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: 12.5px;
       height: 100vh;
+      height: 100dvh;
       width: 100vw;
       overflow: hidden;
       display: flex;
@@ -81,6 +82,9 @@
       font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
       font-variant-numeric: tabular-nums;
     }
+
+    .hidden { display: none !important; }
+    .mobile-only { display: none; }
 
     /* ---------- Top Command Header ---------- */
     .header {
@@ -299,6 +303,7 @@
       width: 100%;
       height: 100%;
       cursor: grab;
+      touch-action: none;
     }
     #canvas.dragging { cursor: grabbing; }
 
@@ -387,7 +392,6 @@
       z-index: 16;
       max-width: calc(100% - 28px);
     }
-    .scenario-dock.hidden { display: none; }
     .scenario-chip {
       display: inline-flex;
       align-items: center;
@@ -765,6 +769,49 @@
       border-radius: 4px;
     }
     #nodeMenu button:hover { background: var(--surface-2); }
+
+    /* ---------- Responsive Mobile Layout ---------- */
+    @media (max-width: 820px) {
+      .mobile-only { display: inline-flex; }
+      .brand-text span,
+      .footer .legend > span:not(#waveStatus),
+      .footer-controls label { display: none; }
+
+      .header-row { gap: 6px; padding: 6px 10px; }
+      .brand { padding-right: 6px; border-right: none; }
+      .field-group { min-width: 100%; max-width: none; order: 10; }
+      #algoSelect { flex: 1; min-width: 135px; }
+      #themeBtn, #shareBtn, #policyToggleBtn, #inspToggleBtn { padding: 6px 8px; font-size: 11px; }
+
+      .subbar { gap: 8px; padding: 6px 10px; max-height: 32dvh; overflow-y: auto; }
+      #policyBar:not(.mobile-expanded) { display: none !important; }
+
+      .inspector {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 36px;
+        width: 100%;
+        max-height: 52dvh;
+        border-left: none;
+        border-top: 1px solid var(--border-strong);
+        box-shadow: 0 -10px 26px rgba(0, 0, 0, 0.38);
+        z-index: 30;
+      }
+      .inspector.mobile-collapsed { display: none !important; }
+
+      .director-pill { bottom: 10px; padding: 8px 10px; }
+      .scenario-dock { left: 8px; bottom: 8px; gap: 4px; }
+      .scenario-chip { padding: 4px 8px; font-size: 10.5px; }
+      .footer { padding: 0 10px; font-size: 10.5px; }
+      #waveStatus {
+        margin-left: 0 !important;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 50vw;
+      }
+    }
   </style>
 </head>
 <body>
@@ -805,6 +852,8 @@
       <button id="runBtn" class="btn-primary bgp-mode">Route Packet</button>
       <button id="randomBtn">Random Pair</button>
       <button id="shareBtn" title="Copy direct link to this exact route &amp; policy">Copy Link</button>
+      <button id="policyToggleBtn" class="mobile-only">Policy</button>
+      <button id="inspToggleBtn" class="mobile-only hidden">Details</button>
       <button id="themeBtn" title="Switch Tungsten / Stone Grey Theme" style="margin-left:auto">Stone Grey</button>
     </div>
 
@@ -965,6 +1014,8 @@
     const restoreAllBtn = document.getElementById("restoreAllBtn");
     const themeBtn = document.getElementById("themeBtn");
     const shareBtn = document.getElementById("shareBtn");
+    const policyToggleBtn = document.getElementById("policyToggleBtn");
+    const inspToggleBtn = document.getElementById("inspToggleBtn");
 
     const valleyFreeCheck = document.getElementById("valleyFreeCheck");
     const ttlInput = document.getElementById("ttlInput");
@@ -1000,8 +1051,8 @@
     const nodeMenu = document.getElementById("nodeMenu");
 
     const REL_LABEL = { c2p: "c2p ↑", p2p: "p2p ↔", p2c: "p2c ↓" };
+    const isMobile = () => window.matchMedia("(max-width: 820px)").matches;
 
-    // Curated muted editorial palette for Autonomous Systems
     const AS_PALETTE_DARK = [
       "#6c9bd2", "#d9785f", "#5ab18d", "#d4a44a", "#a97ec2",
       "#59a9b8", "#c9798e", "#8eb061", "#d18f54", "#7c8fd6",
@@ -1013,8 +1064,20 @@
       "#267a68", "#964f36", "#604e99", "#7d6e1d", "#2c648f", "#a33c42"
     ];
 
+    let themeCache = {};
+    function refreshThemeCache() {
+      const cs = getComputedStyle(document.documentElement);
+      const keys = [
+        "--canvas-bg", "--grid-dot", "--border-strong", "--pill-bg", "--pill-text",
+        "--accent-cobalt", "--accent-terracotta", "--accent-sage",
+        "--accent-ochre", "--accent-plum", "--accent-danger", "--danger-bg", "--node-dim"
+      ];
+      keys.forEach((k) => { themeCache[k] = cs.getPropertyValue(k).trim(); });
+    }
+    refreshThemeCache();
+
     function getTheme() { return document.documentElement.getAttribute("data-theme") || "tungsten"; }
-    function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+    function cssVar(name) { return themeCache[name] || ""; }
 
     function hexToRgba(hex, alpha) {
       const n = parseInt(hex.slice(1), 16);
@@ -1033,21 +1096,30 @@
     let universe = { nodes: [], edges: [], as_clusters: [], nodeById: new Map() };
     let mode = "galaxy";
     let trace = null;
+    let demoToken = 0;
+    let demoRunning = false;
+    let skipWaitResolver = null;
 
     let anim = {
       waveIndex: 0, waveProgress: 0, finished: false, finishPulse: 0, lastTime: performance.now(),
       nodesPos: new Map(), asZones: [], pathSet: new Set(), borderEdges: new Set(), ripples: [],
     };
 
+    let rafId = null;
+    function requestDraw() {
+      if (rafId === null) rafId = requestAnimationFrame(render);
+    }
+
     let stageW = 800, stageH = 600;
     function resizeCanvas() {
       const rect = stage.getBoundingClientRect();
       stageW = Math.max(200, rect.width);
       stageH = Math.max(200, rect.height);
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, isMobile() ? 1.5 : 2);
       canvas.width = stageW * dpr;
       canvas.height = stageH * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      requestDraw();
     }
     const ro = new ResizeObserver(resizeCanvas);
     ro.observe(stage);
@@ -1064,6 +1136,7 @@
       cam.zoom = mode === "spread"
         ? Math.min(stageW / 1060, stageH / 620, 1.08)
         : Math.min(stageW / 1180, stageH / 1120, 0.84);
+      requestDraw();
     }
     function hash01(id, salt = 1) {
       let x = (id * 374761393 + salt * 668265263) ^ 0x5bf03635;
@@ -1078,11 +1151,24 @@
       const next = getTheme() === "tungsten" ? "stone" : "tungsten";
       document.documentElement.setAttribute("data-theme", next);
       themeBtn.textContent = next === "tungsten" ? "Stone Grey" : "Tungsten Grey";
+      refreshThemeCache();
+      requestDraw();
+    });
+
+    policyToggleBtn.addEventListener("click", () => {
+      policyBar.classList.toggle("mobile-expanded");
+      resizeCanvas();
+    });
+
+    inspToggleBtn.addEventListener("click", () => {
+      const collapsed = inspector.classList.toggle("mobile-collapsed");
+      inspToggleBtn.textContent = collapsed ? "Details" : "Hide";
     });
 
     function syncAlgoUI() {
       const isBgp = algoSelect.value === "bgp_policy";
       policyBar.classList.toggle("open", isBgp);
+      policyToggleBtn.classList.toggle("hidden", !isBgp);
       const hasOutages = isBgp && (outages.cutEdges.size || outages.failedNodes.size || outages.cutAsLinks.size);
       outageBar.classList.toggle("open", Boolean(hasOutages));
       runBtn.textContent = isBgp ? "Route Packet" : "Find Shortest Path";
@@ -1125,7 +1211,6 @@
     restoreAllBtn.addEventListener("click", () => clearOutages(true));
     syncAlgoUI();
 
-    // ---------- Shareable Deep-Link URLs ----------
     function buildShareUrl() {
       const url = new URL(window.location.href);
       url.search = "";
@@ -1168,7 +1253,6 @@
       }
     });
 
-    // ---------- Inline Wikipedia Node Inspector ----------
     async function toggleNodeSummary(rawTitle, cardEl) {
       if (cardEl.classList.contains("open")) {
         cardEl.classList.remove("open");
@@ -1200,11 +1284,11 @@
       }
     }
 
-    // ---------- Load Galaxy & AS Topology ----------
     async function initData() {
       try {
+        const uLimit = isMobile() ? 900 : 2400;
         const [uRes, asRes] = await Promise.all([
-          fetch("/api/universe?limit=2400"),
+          fetch(`/api/universe?limit=${uLimit}`),
           fetch("/api/as-topology"),
         ]);
         const uData = await uRes.json();
@@ -1216,7 +1300,7 @@
 
         graphMeta.textContent =
           `${uData.total_nodes.toLocaleString()} nodes · ${uData.total_edges.toLocaleString()} edges · ${uData.active_as_count || 0} AS · ${uData.mapped_mb} MB mmap`;
-        waveStatus.textContent = `${uData.active_as_count || 0} Autonomous Systems ready · Click any node or Random Pair`;
+        waveStatus.textContent = `${uData.active_as_count || 0} Autonomous Systems ready · Tap any node or Random Pair`;
 
         if (asData.available && asData.as_list.length) {
           const opts = `<option value="">None</option>` + asData.as_list.map(a =>
@@ -1250,13 +1334,13 @@
           dropEl.classList.add("open");
         }, 140);
       });
-      dropEl.addEventListener("mousedown", (e) => {
+      dropEl.addEventListener("pointerdown", (e) => {
         const item = e.target.closest(".dropdown-item");
         if (!item) return;
         inputEl.value = item.dataset.title;
         dropEl.classList.remove("open");
       });
-      inputEl.addEventListener("blur", () => setTimeout(() => dropEl.classList.remove("open"), 150));
+      inputEl.addEventListener("blur", () => setTimeout(() => dropEl.classList.remove("open"), 160));
     }
     wireAutocomplete(startInput, startDrop);
     wireAutocomplete(targetInput, targetDrop);
@@ -1374,6 +1458,7 @@
       anim.ripples = [];
       anim.lastTime = performance.now();
       spawnWaveRipple(0);
+      requestDraw();
     }
 
     function spawnWaveRipple(wIdx) {
@@ -1394,6 +1479,18 @@
 
     function updateInspector(data) {
       inspector.classList.add("open");
+      inspToggleBtn.classList.remove("hidden");
+
+      if (isMobile()) {
+        if (demoRunning) {
+          inspector.classList.add("mobile-collapsed");
+          inspToggleBtn.textContent = "Details";
+        } else {
+          inspector.classList.remove("mobile-collapsed");
+          inspToggleBtn.textContent = "Hide";
+        }
+      }
+
       reconvCard.style.display = "none";
 
       if (data.fib_cache) {
@@ -1618,7 +1715,6 @@
         targetInput.value = data.target.title;
         mode = "spread";
 
-        // Hydrate human-readable outage chip labels if loaded from deep-link URL
         if (data.policy) {
           for (const ce of (data.policy.cut_edges || [])) {
             const k = `${ce.u}-${ce.v}`;
@@ -1672,19 +1768,20 @@
     galaxyBtn.addEventListener("click", () => {
       mode = "galaxy";
       inspector.classList.remove("open");
-      waveStatus.textContent = "AS Topology View · Hover or click any node";
+      inspToggleBtn.classList.add("hidden");
+      waveStatus.textContent = "AS Topology View · Tap or drag any node";
       requestAnimationFrame(() => { resizeCanvas(); resetCamera(); });
     });
     resetCamBtn.addEventListener("click", resetCamera);
 
-    // ---------- Pointer Interactions ----------
+    // ---------- Unified Pointer Interactions (Pan, Pinch-Zoom & Tap) ----------
     function canvasCoords(e) {
       const rect = canvas.getBoundingClientRect();
       return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     }
 
-    function findNodeUnderCursor(sx, sy) {
-      const w = screenToWorld(sx, sy), hitR2 = (11 / cam.zoom) ** 2;
+    function findNodeUnderCursor(sx, sy, hitPx = 11) {
+      const w = screenToWorld(sx, sy), hitR2 = (hitPx / cam.zoom) ** 2;
       let best = null, bestD = hitR2;
       if (mode === "spread" && trace) {
         for (const [, n] of anim.nodesPos) {
@@ -1700,45 +1797,109 @@
       return best;
     }
 
-    canvas.addEventListener("mousedown", (e) => {
-      nodeMenu.style.display = "none"; isDragging = true; dragMoved = false;
-      lastMouse = { x: e.clientX, y: e.clientY }; canvas.classList.add("dragging");
-    });
+    const activePointers = new Map();
+    let pinchDist = 0;
 
-    window.addEventListener("mousemove", (e) => {
-      if (isDragging) {
-        const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y;
-        if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
-        cam.x += dx / cam.zoom; cam.y += dy / cam.zoom; lastMouse = { x: e.clientX, y: e.clientY };
-        tooltip.style.display = "none"; return;
-      }
+    function pointerDist() {
+      const pts = [...activePointers.values()];
+      return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+
+    function pointerMid() {
+      const pts = [...activePointers.values()];
+      return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (demoRunning) stopDemo(true);
+      nodeMenu.style.display = "none";
+      canvas.setPointerCapture(e.pointerId);
       const pt = canvasCoords(e);
-      if (pt.x < 0 || pt.y < 0 || pt.x > stageW || pt.y > stageH) {
-        tooltip.style.display = "none"; return;
+      activePointers.set(e.pointerId, pt);
+      dragMoved = false;
+
+      if (activePointers.size === 1) {
+        isDragging = true;
+        lastMouse = pt;
+        canvas.classList.add("dragging");
+      } else if (activePointers.size === 2) {
+        isDragging = false;
+        pinchDist = pointerDist();
       }
-      hoveredNode = findNodeUnderCursor(pt.x, pt.y);
-      if (hoveredNode) {
-        canvas.style.cursor = "pointer"; tooltip.style.display = "block";
-        tooltip.style.left = `${Math.min(e.clientX + 14, window.innerWidth - 290)}px`;
-        tooltip.style.top = `${Math.min(e.clientY + 14, window.innerHeight - 100)}px`;
-        tooltip.innerHTML = `
-          <strong>${escapeHtml(hoveredNode.title)}</strong><br/>
-          <span class="mono" style="color:${asColor(hoveredNode.asn, 1)};font-weight:600">${escapeHtml(hoveredNode.as_name || ("AS-" + hoveredNode.asn))}</span><br/>
-          <span class="mono" style="color:var(--text-muted);font-size:10.5px">ID #${hoveredNode.id} · out ${hoveredNode.out_deg} · in ${hoveredNode.in_deg}</span>
-        `;
-      } else { canvas.style.cursor = "grab"; tooltip.style.display = "none"; }
+      requestDraw();
     });
 
-    window.addEventListener("mouseup", (e) => {
-      if (!isDragging) return;
-      isDragging = false; canvas.classList.remove("dragging");
-      if (!dragMoved) {
-        const pt = canvasCoords(e);
-        const clicked = findNodeUnderCursor(pt.x, pt.y);
+    canvas.addEventListener("pointermove", (e) => {
+      const pt = canvasCoords(e);
+
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, pt);
+
+        if (activePointers.size === 2) {
+          const newDist = pointerDist();
+          if (pinchDist > 0 && newDist > 0) {
+            const mid = pointerMid();
+            const before = screenToWorld(mid.x, mid.y);
+            cam.zoom = Math.max(0.22, Math.min(6.0, cam.zoom * (newDist / pinchDist)));
+            const after = screenToWorld(mid.x, mid.y);
+            cam.x += after.x - before.x;
+            cam.y += after.y - before.y;
+          }
+          pinchDist = newDist;
+          dragMoved = true;
+          tooltip.style.display = "none";
+          requestDraw();
+          return;
+        }
+
+        if (isDragging) {
+          const dx = pt.x - lastMouse.x, dy = pt.y - lastMouse.y;
+          if (Math.abs(dx) + Math.abs(dy) > 4) dragMoved = true;
+          cam.x += dx / cam.zoom;
+          cam.y += dy / cam.zoom;
+          lastMouse = pt;
+          tooltip.style.display = "none";
+          requestDraw();
+          return;
+        }
+      }
+
+      if (e.pointerType === "mouse") {
+        hoveredNode = findNodeUnderCursor(pt.x, pt.y);
+        if (hoveredNode) {
+          canvas.style.cursor = "pointer";
+          tooltip.style.display = "block";
+          tooltip.style.left = `${Math.min(e.clientX + 14, window.innerWidth - 290)}px`;
+          tooltip.style.top = `${Math.min(e.clientY + 14, window.innerHeight - 100)}px`;
+          tooltip.innerHTML = `
+            <strong>${escapeHtml(hoveredNode.title)}</strong><br/>
+            <span class="mono" style="color:${asColor(hoveredNode.asn, 1)};font-weight:600">${escapeHtml(hoveredNode.as_name || ("AS-" + hoveredNode.asn))}</span><br/>
+            <span class="mono" style="color:var(--text-muted);font-size:10.5px">ID #${hoveredNode.id} · out ${hoveredNode.out_deg} · in ${hoveredNode.in_deg}</span>
+          `;
+        } else {
+          canvas.style.cursor = "grab";
+          tooltip.style.display = "none";
+        }
+      }
+    });
+
+    function onPointerEnd(e) {
+      const pt = canvasCoords(e);
+      const wasSingle = activePointers.size === 1;
+      activePointers.delete(e.pointerId);
+
+      if (activePointers.size < 2) pinchDist = 0;
+      if (activePointers.size === 0) {
+        isDragging = false;
+        canvas.classList.remove("dragging");
+      }
+
+      if (wasSingle && !dragMoved && e.type === "pointerup") {
+        const clicked = findNodeUnderCursor(pt.x, pt.y, e.pointerType === "touch" ? 22 : 11);
         if (clicked) {
           nodeMenu.style.display = "flex";
-          nodeMenu.style.left = `${Math.min(e.clientX + 8, window.innerWidth - 210)}px`;
-          nodeMenu.style.top = `${Math.min(e.clientY + 8, window.innerHeight - 190)}px`;
+          nodeMenu.style.left = `${Math.max(8, Math.min(e.clientX + 8, window.innerWidth - 210))}px`;
+          nodeMenu.style.top = `${Math.max(8, Math.min(e.clientY + 8, window.innerHeight - 190))}px`;
           nodeMenu.innerHTML = `
             <div class="menu-head">${escapeHtml(clicked.title)}<div class="mono" style="font-size:10px;color:${asColor(clicked.asn, 1)}">AS-${clicked.asn}</div></div>
             <button data-act="start">Set as Origin</button>
@@ -1766,7 +1927,11 @@
           };
         }
       }
-    });
+      requestDraw();
+    }
+
+    canvas.addEventListener("pointerup", onPointerEnd);
+    canvas.addEventListener("pointercancel", onPointerEnd);
 
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -1776,6 +1941,7 @@
       cam.zoom = Math.max(0.22, Math.min(6.0, cam.zoom * factor));
       const after = screenToWorld(pt.x, pt.y);
       cam.x += after.x - before.x; cam.y += after.y - before.y;
+      requestDraw();
     }, { passive: false });
 
     // ---------- Architectural Canvas Renderer ----------
@@ -2033,12 +2199,15 @@
     }
 
     function render(now) {
+      rafId = null;
       ctx.fillStyle = cssVar("--canvas-bg");
       ctx.fillRect(0, 0, stageW, stageH);
       drawDotGrid();
       drawGalaxy(mode === "spread");
-      if (mode === "spread" && trace) drawSpread(now);
-      requestAnimationFrame(render);
+      if (mode === "spread" && trace) {
+        drawSpread(now);
+        rafId = requestAnimationFrame(render);
+      }
     }
 
     // ---------- Self-Playing Recruiter Showcase & 1-Click Scenarios ----------
@@ -2053,10 +2222,6 @@
       document.getElementById("dBar1"),
       document.getElementById("dBar2"),
     ];
-
-    let demoToken = 0;
-    let demoRunning = false;
-    let skipWaitResolver = null;
 
     function setDirector(actIdx, kicker, htmlText) {
       directorPill.classList.add("open");
@@ -2203,8 +2368,8 @@
           if (token !== demoToken) return;
 
           const outcome = trace.found && trace.reconvergence
-            ? `Reconverged via <strong>${trace.reconvergence.as_path_changed ? "BGP RIB Failover" : "OSPF Fast Reroute"}</strong> (${trace.reconvergence.pre_outage_hops} → ${trace.reconvergence.post_outage_hops} hops). Click any hop to inspect Wikipedia summaries or try a scenario below.`
-            : `Outage severed the only reachable route — BGP withdrew the path cleanly. Click <strong>Restore All</strong> or any scenario below to experiment.`;
+            ? `Reconverged via <strong>${trace.reconvergence.as_path_changed ? "BGP RIB Failover" : "OSPF Fast Reroute"}</strong> (${trace.reconvergence.pre_outage_hops} → ${trace.reconvergence.post_outage_hops} hops). Tap any hop to inspect Wikipedia summaries or try a scenario below.`
+            : `Outage severed the only reachable route — BGP withdrew the path cleanly. Tap <strong>Restore All</strong> or any scenario below to experiment.`;
 
           setDirector(2, "DEMO COMPLETE · READY TO EXPLORE", outcome);
           dBars[2].classList.remove("active");
@@ -2282,9 +2447,6 @@
         if (demoRunning) stopDemo(true);
       });
     });
-    canvas.addEventListener("mousedown", () => {
-      if (demoRunning) stopDemo(true);
-    });
 
     function hydrateFromUrl() {
       const p = new URLSearchParams(window.location.search);
@@ -2352,8 +2514,6 @@
         scenarioDock.classList.remove("hidden");
       }
     });
-
-    requestAnimationFrame(render);
   </script>
 </body>
 </html>
