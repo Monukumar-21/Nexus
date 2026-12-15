@@ -5,7 +5,7 @@ A Wikipedia hyperlink routing simulator and memory-mapped graph engine built in 
 
 Nexus compiles raw Wikipedia SQL dumps into a Compressed Sparse Row (CSR) binary graph, partitions articles into Autonomous Systems (ASes) via community detection, and compares exact Bidirectional BFS against a hierarchical Gao-Rexford BGP + OSPF policy router with interactive link-cut failover.
 
-**Live Demo:** `https://<your-hf-username>-project-nexus.hf.space`
+**Live Demo:** `https://monusharma21-project-nexus.hf.space`
 
 ## Architecture
 
@@ -130,7 +130,7 @@ Open `http://127.0.0.1:8000`.
 
 ```bash
 docker build \
-  --build-arg GRAPH_TAR_URL="[https://github.com/](https://github.com/)<your-username>/Nexus/releases/download/v1.0-data/nexus-500k-graph.tar.gz" \
+  --build-arg GRAPH_TAR_URL="[https://github.com/](https://github.com/)Monukumar-21/Nexus/releases/download/v1.0-data/nexus-500k-graph.tar.gz" \
   -t nexus .
 
 docker run -p 7860:7860 nexus
