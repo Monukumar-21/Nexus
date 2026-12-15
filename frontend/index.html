@@ -1,0 +1,2359 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="tungsten">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexus — Wikipedia Autonomous System &amp; Hyperlink Router</title>
+  <style>
+    :root,
+    [data-theme="tungsten"] {
+      --canvas-bg: #22252a;
+      --grid-dot: rgba(255, 255, 255, 0.065);
+      --surface-1: #2a2e35;
+      --surface-2: #31363f;
+      --surface-recessed: #1c1f24;
+      --border: #3d434e;
+      --border-strong: #525a68;
+      --text: #e6e8ec;
+      --text-secondary: #adb5c2;
+      --text-muted: #7f8896;
+
+      --accent-cobalt: #5c91db;
+      --accent-terracotta: #df6c4f;
+      --accent-sage: #49ab86;
+      --accent-ochre: #d8a13b;
+      --accent-plum: #ae76c2;
+      --accent-danger: #d9534f;
+      --danger-bg: rgba(217, 83, 79, 0.14);
+      --sage-bg: rgba(73, 171, 134, 0.14);
+      --ochre-bg: rgba(216, 161, 59, 0.14);
+      --plum-bg: rgba(174, 118, 194, 0.15);
+
+      --pill-bg: #1e2126;
+      --pill-text: #eef0f3;
+      --node-dim: 0.28;
+    }
+
+    [data-theme="stone"] {
+      --canvas-bg: #dfe3e8;
+      --grid-dot: rgba(24, 28, 34, 0.11);
+      --surface-1: #eff1f4;
+      --surface-2: #e5e8ed;
+      --surface-recessed: #ffffff;
+      --border: #c5cbd4;
+      --border-strong: #9ca5b3;
+      --text: #1c2026;
+      --text-secondary: #434b56;
+      --text-muted: #687382;
+
+      --accent-cobalt: #2b60b8;
+      --accent-terracotta: #c44e32;
+      --accent-sage: #1e7f5c;
+      --accent-ochre: #a8720c;
+      --accent-plum: #7d4596;
+      --accent-danger: #c0392b;
+      --danger-bg: rgba(192, 57, 43, 0.1);
+      --sage-bg: rgba(30, 127, 92, 0.11);
+      --ochre-bg: rgba(168, 114, 12, 0.11);
+      --plum-bg: rgba(125, 69, 150, 0.11);
+
+      --pill-bg: #f6f7f9;
+      --pill-text: #181c22;
+      --node-dim: 0.26;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--canvas-bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12.5px;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---------- Top Command Header ---------- */
+    .header {
+      background: var(--surface-1);
+      border-bottom: 1px solid var(--border);
+      z-index: 25;
+      flex-shrink: 0;
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding-right: 12px;
+      border-right: 1px solid var(--border);
+      margin-right: 2px;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: var(--surface-recessed);
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--accent-terracotta);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .brand-text strong { font-size: 13px; letter-spacing: 0.08em; font-weight: 700; }
+    .brand-text span { font-size: 10.5px; color: var(--text-muted); }
+
+    .field-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 310px;
+      max-width: 520px;
+    }
+    .input-wrap { position: relative; flex: 1; }
+    .input-dot {
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .input-wrap input {
+      width: 100%;
+      padding: 6px 9px 6px 22px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-recessed);
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.12s;
+    }
+    .input-wrap.start input:focus { border-color: var(--accent-cobalt); }
+    .input-wrap.target input:focus { border-color: var(--accent-terracotta); }
+
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      max-height: 250px;
+      overflow-y: auto;
+      z-index: 60;
+      display: none;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    }
+    .dropdown.open { display: block; }
+    .dropdown-item {
+      padding: 7px 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .dropdown-item:last-child { border-bottom: none; }
+    .dropdown-item:hover { background: var(--surface-2); }
+    .deg-pill { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
+
+    select, button, input[type="number"] {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    select:hover, button:hover { border-color: var(--border-strong); }
+    .btn-primary {
+      background: var(--accent-cobalt);
+      border-color: var(--accent-cobalt);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary.bgp-mode {
+      background: var(--accent-terracotta);
+      border-color: var(--accent-terracotta);
+    }
+    .btn-icon {
+      padding: 6px 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ---------- Secondary Policy & Outage Strips ---------- */
+    .subbar {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 6px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 11.5px;
+    }
+    .subbar.open { display: flex; }
+    .subbar.outage {
+      background: var(--danger-bg);
+      border-top-color: var(--accent-danger);
+    }
+    .strip-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding-right: 8px;
+      border-right: 1px solid var(--border);
+    }
+    .subbar.outage .strip-label { color: var(--accent-danger); border-right-color: var(--accent-danger); }
+
+    .policy-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+    .policy-field input[type="checkbox"] { accent-color: var(--accent-terracotta); cursor: pointer; }
+    .policy-field select, .policy-field input[type="number"] {
+      padding: 3px 7px;
+      font-size: 11.5px;
+      background: var(--surface-recessed);
+      max-width: 175px;
+    }
+    .policy-field input[type="number"] { width: 52px; text-align: center; }
+
+    .cut-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--surface-1);
+      border: 1px solid var(--accent-danger);
+      color: var(--text);
+      font-size: 11px;
+    }
+    .cut-chip button {
+      padding: 0 2px;
+      border: none;
+      background: transparent;
+      color: var(--accent-danger);
+      font-weight: 700;
+    }
+    .btn-restore {
+      margin-left: auto;
+      padding: 3px 9px;
+      font-size: 11px;
+      border-color: var(--accent-danger);
+      color: var(--accent-danger);
+      background: var(--surface-1);
+    }
+
+    /* ---------- Main Workspace (Canvas + Docked Inspector) ---------- */
+    .workspace {
+      flex: 1;
+      display: flex;
+      position: relative;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .stage {
+      flex: 1;
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+    }
+    #canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas.dragging { cursor: grabbing; }
+
+    /* ---------- Self-Playing Director Pill & Scenario Dock ---------- */
+    .director-pill {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(620px, calc(100% - 32px));
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 10px 14px;
+      z-index: 18;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+    }
+    .director-pill.open { display: flex; }
+    .director-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .director-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-terracotta);
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-terracotta);
+      animation: nexusPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes nexusPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .director-text {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .director-text strong { color: var(--accent-cobalt); font-weight: 600; }
+    .director-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .director-actions button { padding: 3px 9px; font-size: 11px; }
+
+    .director-bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      height: 3px;
+    }
+    .director-bar {
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .director-bar > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: var(--accent-cobalt);
+      transition: width 0.25s ease;
+    }
+    .director-bar.done > span { width: 100%; background: var(--accent-sage); }
+    .director-bar.active > span { width: 65%; background: var(--accent-terracotta); }
+
+    .scenario-dock {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      z-index: 16;
+      max-width: calc(100% - 28px);
+    }
+    .scenario-dock.hidden { display: none; }
+    .scenario-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .scenario-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+      background: var(--surface-2);
+    }
+    .scenario-chip .num {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent-cobalt);
+    }
+
+    /* ---------- Docked Right Inspector Drawer ---------- */
+    .inspector {
+      width: 375px;
+      flex-shrink: 0;
+      background: var(--surface-1);
+      border-left: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+      z-index: 15;
+    }
+    .inspector.open { display: flex; }
+
+    .insp-section {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .insp-section:last-child { border-bottom: none; }
+    .insp-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .status-card {
+      padding: 9px 11px;
+      border-radius: 6px;
+      border-left: 3px solid var(--accent-sage);
+      background: var(--sage-bg);
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .status-card.miss {
+      border-left-color: var(--accent-danger);
+      background: var(--danger-bg);
+    }
+    .reconv-card {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border-left: 3px solid var(--accent-ochre);
+      background: var(--ochre-bg);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text);
+      display: none;
+    }
+    .fib-strip {
+      margin-top: 7px;
+      padding: 5px 8px;
+      border-radius: 5px;
+      background: var(--surface-recessed);
+      border: 1px solid var(--border);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .fib-strip.open { display: flex; }
+    .fib-badge {
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-weight: 700;
+      font-size: 10px;
+    }
+    .fib-badge.hit { background: var(--sage-bg); color: var(--accent-sage); border: 1px solid var(--accent-sage); }
+    .fib-badge.miss { background: var(--ochre-bg); color: var(--accent-ochre); border: 1px solid var(--accent-ochre); }
+
+    .as-chain {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .as-tag {
+      padding: 3px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left-width: 3px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rel-btn {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      background: var(--plum-bg);
+      border: 1px solid var(--accent-plum);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .rel-btn:hover {
+      background: var(--danger-bg);
+      border-color: var(--accent-danger);
+      color: var(--accent-danger);
+    }
+    .vf-meta {
+      margin-top: 7px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    /* Telemetry Grid Table */
+    .metrics-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    .metrics-table th, .metrics-table td {
+      padding: 5px 4px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+    }
+    .metrics-table th:first-child, .metrics-table td:first-child {
+      text-align: left;
+      color: var(--text-secondary);
+    }
+    .metrics-table th {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .metrics-summary {
+      margin-top: 7px;
+      font-size: 11px;
+      color: var(--accent-ochre);
+      font-weight: 500;
+    }
+
+    /* Hop List & Inline Wikipedia Node Inspector */
+    .hop-list { display: flex; flex-direction: column; gap: 3px; }
+    .hop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      background: var(--surface-recessed);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .hop-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+    .hop-num {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+    .hop-title-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: var(--text);
+      font-size: 12px;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .hop-title-btn:hover { color: var(--accent-cobalt); text-decoration: underline; }
+
+    .node-inspector-card {
+      margin: 2px 0 4px 16px;
+      padding: 9px 10px;
+      border-radius: 5px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent-cobalt);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      display: none;
+      gap: 9px;
+      align-items: flex-start;
+    }
+    .node-inspector-card.open { display: flex; }
+    .node-inspector-card img {
+      width: 52px;
+      height: 52px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .node-inspector-desc {
+      font-size: 10.5px;
+      color: var(--accent-cobalt);
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    .node-inspector-link {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 10.5px;
+      color: var(--accent-terracotta);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .node-inspector-link:hover { text-decoration: underline; }
+
+    .tag-sm {
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      flex-shrink: 0;
+    }
+    .tag-asbr {
+      border-color: var(--accent-plum);
+      background: var(--plum-bg);
+      color: var(--accent-plum);
+    }
+    .btn-cut {
+      padding: 2px 6px;
+      font-size: 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+    }
+    .btn-cut:hover {
+      border-color: var(--accent-danger);
+      background: var(--danger-bg);
+      color: var(--accent-danger);
+    }
+    .hop-edge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1px 8px 1px 16px;
+      font-size: 10px;
+      color: var(--text-muted);
+      border-left: 1px dashed var(--border-strong);
+      margin-left: 16px;
+    }
+    .hop-edge-row.egp { border-left-color: var(--accent-plum); color: var(--accent-plum); }
+
+    /* RIB Table */
+    .rib-list { display: flex; flex-direction: column; gap: 5px; }
+    .rib-card {
+      padding: 6px 8px;
+      border-radius: 5px;
+      background: var(--surface-recessed);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .rib-card.active {
+      border-color: var(--accent-sage);
+      color: var(--text);
+    }
+    .rib-card.withdrawn {
+      border-color: var(--accent-danger);
+      background: var(--danger-bg);
+      color: var(--accent-danger);
+      text-decoration: line-through;
+    }
+
+    /* ---------- Bottom Status Strip ---------- */
+    .footer {
+      height: 36px;
+      flex-shrink: 0;
+      background: var(--surface-1);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      gap: 12px;
+      z-index: 20;
+    }
+    .legend, .footer-controls { display: flex; align-items: center; gap: 12px; }
+    .swatch {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .footer-controls button { padding: 3px 9px; font-size: 11px; }
+
+    /* Tooltip & Context Menu */
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      padding: 7px 10px;
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-size: 11.5px;
+      color: var(--text);
+      z-index: 50;
+      display: none;
+      max-width: 280px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    }
+    #nodeMenu {
+      position: fixed;
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 6px;
+      z-index: 55;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 195px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+    }
+    #nodeMenu .menu-head {
+      padding: 4px 7px 6px;
+      margin-bottom: 3px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    #nodeMenu button {
+      text-align: left;
+      padding: 5px 7px;
+      border: none;
+      background: transparent;
+      font-size: 11.5px;
+      border-radius: 4px;
+    }
+    #nodeMenu button:hover { background: var(--surface-2); }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-row">
+      <div class="brand">
+        <div class="brand-mark mono">NX</div>
+        <div class="brand-text">
+          <strong>NEXUS</strong>
+          <span id="graphMeta" class="mono">Loading CSR graph...</span>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="input-wrap start">
+          <span class="input-dot" style="background:var(--accent-cobalt)"></span>
+          <input id="startInput" type="text" placeholder="Origin article..." autocomplete="off" />
+          <div id="startDrop" class="dropdown"></div>
+        </div>
+
+        <button id="swapBtn" class="btn-icon" title="Swap Origin &amp; Destination">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+        </button>
+
+        <div class="input-wrap target">
+          <span class="input-dot" style="background:var(--accent-terracotta)"></span>
+          <input id="targetInput" type="text" placeholder="Destination article..." autocomplete="off" />
+          <div id="targetDrop" class="dropdown"></div>
+        </div>
+      </div>
+
+      <select id="algoSelect" title="Routing / Traversal Engine">
+        <option value="bgp_policy">BGP + OSPF Policy Router</option>
+        <option value="bidirectional_bfs">Exact Bidirectional BFS (C++)</option>
+        <option value="bfs">Standard BFS Baseline (C++)</option>
+      </select>
+
+      <button id="runBtn" class="btn-primary bgp-mode">Route Packet</button>
+      <button id="randomBtn">Random Pair</button>
+      <button id="shareBtn" title="Copy direct link to this exact route &amp; policy">Copy Link</button>
+      <button id="themeBtn" title="Switch Tungsten / Stone Grey Theme" style="margin-left:auto">Stone Grey</button>
+    </div>
+
+    <!-- BGP Policy Strip -->
+    <div id="policyBar" class="subbar open">
+      <span class="strip-label">Control Plane</span>
+      <label class="policy-field" title="Enforce Gao-Rexford commercial routing (c2p* -> p2p? -> p2c*)">
+        <input id="valleyFreeCheck" type="checkbox" checked />
+        Gao–Rexford Valley-Free
+      </label>
+      <label class="policy-field" title="IP Time-To-Live hop ceiling">
+        TTL
+        <input id="ttlInput" class="mono" type="number" min="1" max="32" value="16" />
+      </label>
+      <label class="policy-field" title="Apply high OSPF cost to global Tier-1 mega-hubs">
+        <input id="tier1Check" type="checkbox" />
+        Penalize Tier-1 Hubs
+      </label>
+      <label class="policy-field">
+        Block Transit AS
+        <select id="avoidAsSelect"><option value="">None</option></select>
+      </label>
+      <label class="policy-field">
+        Prefer AS (LOCAL_PREF)
+        <select id="preferAsSelect"><option value="">None</option></select>
+      </label>
+    </div>
+
+    <!-- Active Outages Strip -->
+    <div id="outageBar" class="subbar outage">
+      <span class="strip-label">Active Outages</span>
+      <div id="outageChips" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"></div>
+      <button id="restoreAllBtn" class="btn-restore">Restore All</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+
+      <!-- Self-Playing Visual Storyboard Pill -->
+      <div id="directorPill" class="director-pill" aria-live="polite">
+        <div class="director-top">
+          <span class="director-kicker mono">
+            <span class="live-dot"></span>
+            <span id="directorStep">ACT 1 / 3 · C++ GRAPH ENGINE</span>
+          </span>
+          <div class="director-actions">
+            <button id="directorNextBtn">Next</button>
+            <button id="directorStopBtn">Explore Freely</button>
+          </div>
+        </div>
+        <div id="directorText" class="director-text">
+          Initializing live demonstration...
+        </div>
+        <div class="director-bars">
+          <div class="director-bar" id="dBar0"><span></span></div>
+          <div class="director-bar" id="dBar1"><span></span></div>
+          <div class="director-bar" id="dBar2"><span></span></div>
+        </div>
+      </div>
+
+      <!-- 1-Click Scenario Triggers -->
+      <div id="scenarioDock" class="scenario-dock hidden">
+        <button class="scenario-chip" data-demo="tour">
+          <span class="num mono">▶</span> Auto-Demo (3 Acts)
+        </button>
+        <button class="scenario-chip" data-demo="bibfs">
+          <span class="num mono">01</span> C++ Bi-BFS vs BFS
+        </button>
+        <button class="scenario-chip" data-demo="bgp">
+          <span class="num mono">02</span> Gao–Rexford BGP
+        </button>
+        <button class="scenario-chip" data-demo="cut">
+          <span class="num mono">03</span> Fiber Cut Failover
+        </button>
+        <button class="scenario-chip" data-demo="ttl">
+          <span class="num mono">04</span> IP TTL Drop
+        </button>
+      </div>
+    </div>
+
+    <aside id="inspector" class="inspector">
+      <div class="insp-section">
+        <div id="statusCard" class="status-card"></div>
+        <div id="reconvCard" class="reconv-card"></div>
+        <div id="fibStrip" class="fib-strip mono"></div>
+      </div>
+
+      <div id="asPathSection" class="insp-section" style="display:none">
+        <div class="insp-title">
+          <span>BGP AS_PATH &amp; Peering Economics</span>
+          <span style="font-weight:400;text-transform:none">Click link to cut</span>
+        </div>
+        <div id="asPathChain" class="as-chain"></div>
+        <div id="vfMeta" class="vf-meta mono"></div>
+      </div>
+
+      <div class="insp-section">
+        <div class="insp-title"><span id="statsHeading">Telemetry</span></div>
+        <table class="metrics-table mono">
+          <thead id="statsHead"></thead>
+          <tbody id="statsBody"></tbody>
+        </table>
+        <div id="speedupBadge" class="metrics-summary mono"></div>
+      </div>
+
+      <div class="insp-section">
+        <div class="insp-title">
+          <span>Verified Hyperlink Hops</span>
+          <span style="font-weight:400;text-transform:none">Click title to inspect</span>
+        </div>
+        <div id="pathList" class="hop-list"></div>
+      </div>
+
+      <div id="ribSection" class="insp-section" style="display:none">
+        <div class="insp-title"><span>BGP RIB Candidates</span></div>
+        <div id="ribBox" class="rib-list mono"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--accent-cobalt)"></i>Origin / OSPF</span>
+      <span><i class="swatch" style="background:var(--accent-terracotta)"></i>Destination / Reverse</span>
+      <span><i class="swatch" style="background:var(--accent-plum)"></i>ASBR Border</span>
+      <span><i class="swatch" style="background:var(--accent-sage)"></i>Verified Route</span>
+      <span><i class="swatch" style="background:var(--accent-danger)"></i>Cut / Down</span>
+      <span id="waveStatus" class="mono" style="color:var(--text);margin-left:6px">Loading Autonomous Systems...</span>
+    </div>
+    <div class="footer-controls">
+      <label style="display:flex;align-items:center;gap:6px">
+        Pace <input id="speedSlider" type="range" min="180" max="1400" value="650" style="width:76px;accent-color:var(--accent-cobalt)" />
+      </label>
+      <button id="replayBtn">Replay</button>
+      <button id="galaxyBtn">AS Topology</button>
+      <button id="resetCamBtn">Reset View</button>
+    </div>
+  </footer>
+
+  <div id="tooltip"></div>
+  <div id="nodeMenu"></div>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const startInput = document.getElementById("startInput");
+    const targetInput = document.getElementById("targetInput");
+    const startDrop = document.getElementById("startDrop");
+    const targetDrop = document.getElementById("targetDrop");
+    const algoSelect = document.getElementById("algoSelect");
+    const policyBar = document.getElementById("policyBar");
+    const outageBar = document.getElementById("outageBar");
+    const outageChips = document.getElementById("outageChips");
+    const restoreAllBtn = document.getElementById("restoreAllBtn");
+    const themeBtn = document.getElementById("themeBtn");
+    const shareBtn = document.getElementById("shareBtn");
+
+    const valleyFreeCheck = document.getElementById("valleyFreeCheck");
+    const ttlInput = document.getElementById("ttlInput");
+    const tier1Check = document.getElementById("tier1Check");
+    const avoidAsSelect = document.getElementById("avoidAsSelect");
+    const preferAsSelect = document.getElementById("preferAsSelect");
+
+    const runBtn = document.getElementById("runBtn");
+    const randomBtn = document.getElementById("randomBtn");
+    const swapBtn = document.getElementById("swapBtn");
+    const replayBtn = document.getElementById("replayBtn");
+    const galaxyBtn = document.getElementById("galaxyBtn");
+    const resetCamBtn = document.getElementById("resetCamBtn");
+    const speedSlider = document.getElementById("speedSlider");
+
+    const inspector = document.getElementById("inspector");
+    const statusCard = document.getElementById("statusCard");
+    const reconvCard = document.getElementById("reconvCard");
+    const fibStrip = document.getElementById("fibStrip");
+    const asPathSection = document.getElementById("asPathSection");
+    const asPathChain = document.getElementById("asPathChain");
+    const vfMeta = document.getElementById("vfMeta");
+    const statsHeading = document.getElementById("statsHeading");
+    const statsHead = document.getElementById("statsHead");
+    const statsBody = document.getElementById("statsBody");
+    const speedupBadge = document.getElementById("speedupBadge");
+    const pathList = document.getElementById("pathList");
+    const ribSection = document.getElementById("ribSection");
+    const ribBox = document.getElementById("ribBox");
+    const waveStatus = document.getElementById("waveStatus");
+    const graphMeta = document.getElementById("graphMeta");
+    const tooltip = document.getElementById("tooltip");
+    const nodeMenu = document.getElementById("nodeMenu");
+
+    const REL_LABEL = { c2p: "c2p ↑", p2p: "p2p ↔", p2c: "p2c ↓" };
+
+    // Curated muted editorial palette for Autonomous Systems
+    const AS_PALETTE_DARK = [
+      "#6c9bd2", "#d9785f", "#5ab18d", "#d4a44a", "#a97ec2",
+      "#59a9b8", "#c9798e", "#8eb061", "#d18f54", "#7c8fd6",
+      "#6db5a4", "#c4846c", "#9887c7", "#b5a659", "#699dc4", "#c96f74"
+    ];
+    const AS_PALETTE_LIGHT = [
+      "#2d62a8", "#b84b30", "#1f7d5a", "#9e6d12", "#784896",
+      "#1c7585", "#a34660", "#4d7822", "#ab5f1f", "#4559ad",
+      "#267a68", "#964f36", "#604e99", "#7d6e1d", "#2c648f", "#a33c42"
+    ];
+
+    function getTheme() { return document.documentElement.getAttribute("data-theme") || "tungsten"; }
+    function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+    function hexToRgba(hex, alpha) {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+    }
+    function asColor(asn, alpha = 1) {
+      if (!asn) return hexToRgba("#7f8896", alpha);
+      const pal = getTheme() === "stone" ? AS_PALETTE_LIGHT : AS_PALETTE_DARK;
+      return hexToRgba(pal[(asn - 1) % pal.length], alpha);
+    }
+
+    const outages = { cutEdges: new Map(), failedNodes: new Map(), cutAsLinks: new Map() };
+    const clientSummaryCache = new Map();
+    const cam = { x: 0, y: 0, zoom: 0.78 };
+    let isDragging = false, dragMoved = false, lastMouse = { x: 0, y: 0 }, hoveredNode = null;
+    let universe = { nodes: [], edges: [], as_clusters: [], nodeById: new Map() };
+    let mode = "galaxy";
+    let trace = null;
+
+    let anim = {
+      waveIndex: 0, waveProgress: 0, finished: false, finishPulse: 0, lastTime: performance.now(),
+      nodesPos: new Map(), asZones: [], pathSet: new Set(), borderEdges: new Set(), ripples: [],
+    };
+
+    let stageW = 800, stageH = 600;
+    function resizeCanvas() {
+      const rect = stage.getBoundingClientRect();
+      stageW = Math.max(200, rect.width);
+      stageH = Math.max(200, rect.height);
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = stageW * dpr;
+      canvas.height = stageH * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    const ro = new ResizeObserver(resizeCanvas);
+    ro.observe(stage);
+    resizeCanvas();
+
+    function worldToScreen(wx, wy) {
+      return { x: stageW / 2 + (wx + cam.x) * cam.zoom, y: stageH / 2 + (wy + cam.y) * cam.zoom };
+    }
+    function screenToWorld(sx, sy) {
+      return { x: (sx - stageW / 2) / cam.zoom - cam.x, y: (sy - stageH / 2) / cam.zoom - cam.y };
+    }
+    function resetCamera() {
+      cam.x = 0; cam.y = 0;
+      cam.zoom = mode === "spread"
+        ? Math.min(stageW / 1060, stageH / 620, 1.08)
+        : Math.min(stageW / 1180, stageH / 1120, 0.84);
+    }
+    function hash01(id, salt = 1) {
+      let x = (id * 374761393 + salt * 668265263) ^ 0x5bf03635;
+      x = Math.imul(x ^ (x >>> 13), 1274126177);
+      return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    themeBtn.addEventListener("click", () => {
+      const next = getTheme() === "tungsten" ? "stone" : "tungsten";
+      document.documentElement.setAttribute("data-theme", next);
+      themeBtn.textContent = next === "tungsten" ? "Stone Grey" : "Tungsten Grey";
+    });
+
+    function syncAlgoUI() {
+      const isBgp = algoSelect.value === "bgp_policy";
+      policyBar.classList.toggle("open", isBgp);
+      const hasOutages = isBgp && (outages.cutEdges.size || outages.failedNodes.size || outages.cutAsLinks.size);
+      outageBar.classList.toggle("open", Boolean(hasOutages));
+      runBtn.textContent = isBgp ? "Route Packet" : "Find Shortest Path";
+      runBtn.classList.toggle("bgp-mode", isBgp);
+    }
+
+    function renderOutageChips() {
+      const chips = [];
+      for (const [key, item] of outages.cutEdges) {
+        chips.push(`<span class="cut-chip mono">LINK CUT: ${escapeHtml(item.label)} <button data-type="edge" data-key="${key}">×</button></span>`);
+      }
+      for (const [id, item] of outages.failedNodes) {
+        chips.push(`<span class="cut-chip mono">NODE DOWN: ${escapeHtml(item.label)} <button data-type="node" data-key="${id}">×</button></span>`);
+      }
+      for (const [key, item] of outages.cutAsLinks) {
+        chips.push(`<span class="cut-chip mono">PEERING CUT: ${escapeHtml(item.label)} <button data-type="as" data-key="${key}">×</button></span>`);
+      }
+      outageChips.innerHTML = chips.join("");
+      syncAlgoUI();
+    }
+
+    outageChips.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const { type, key } = btn.dataset;
+      if (type === "edge") outages.cutEdges.delete(key);
+      if (type === "node") outages.failedNodes.delete(Number(key));
+      if (type === "as") outages.cutAsLinks.delete(key);
+      renderOutageChips();
+      if (trace && algoSelect.value === "bgp_policy") runSearch();
+    });
+
+    function clearOutages(rerun = true) {
+      outages.cutEdges.clear();
+      outages.failedNodes.clear();
+      outages.cutAsLinks.clear();
+      renderOutageChips();
+      if (rerun && trace && algoSelect.value === "bgp_policy") runSearch();
+    }
+    restoreAllBtn.addEventListener("click", () => clearOutages(true));
+    syncAlgoUI();
+
+    // ---------- Shareable Deep-Link URLs ----------
+    function buildShareUrl() {
+      const url = new URL(window.location.href);
+      url.search = "";
+      const s = startInput.value.trim();
+      const t = targetInput.value.trim();
+      if (!s || !t) return url.toString();
+
+      url.searchParams.set("from", s);
+      url.searchParams.set("to", t);
+      url.searchParams.set("mode", algoSelect.value);
+
+      if (algoSelect.value === "bgp_policy") {
+        if (ttlInput.value !== "16") url.searchParams.set("ttl", ttlInput.value);
+        if (!valleyFreeCheck.checked) url.searchParams.set("vf", "0");
+        if (tier1Check.checked) url.searchParams.set("t1", "1");
+        if (avoidAsSelect.value) url.searchParams.set("avoid", avoidAsSelect.value);
+        if (preferAsSelect.value) url.searchParams.set("prefer", preferAsSelect.value);
+        if (outages.cutEdges.size) url.searchParams.set("cuts", [...outages.cutEdges.keys()].join(","));
+        if (outages.failedNodes.size) url.searchParams.set("down", [...outages.failedNodes.keys()].join(","));
+        if (outages.cutAsLinks.size) url.searchParams.set("pcuts", [...outages.cutAsLinks.keys()].join(","));
+      }
+      return url.toString();
+    }
+
+    function syncUrlBar() {
+      if (!startInput.value.trim() || !targetInput.value.trim()) return;
+      try {
+        window.history.replaceState(null, "", buildShareUrl());
+      } catch (e) {}
+    }
+
+    shareBtn.addEventListener("click", async () => {
+      const link = buildShareUrl();
+      try {
+        await navigator.clipboard.writeText(link);
+        shareBtn.textContent = "Link Copied";
+        setTimeout(() => { shareBtn.textContent = "Copy Link"; }, 1600);
+      } catch (e) {
+        window.prompt("Copy shareable route URL:", link);
+      }
+    });
+
+    // ---------- Inline Wikipedia Node Inspector ----------
+    async function toggleNodeSummary(rawTitle, cardEl) {
+      if (cardEl.classList.contains("open")) {
+        cardEl.classList.remove("open");
+        return;
+      }
+      cardEl.classList.add("open");
+      if (cardEl.dataset.loaded === "1") return;
+
+      cardEl.innerHTML = `<div class="mono" style="color:var(--text-muted)">Fetching Wikipedia summary...</div>`;
+      try {
+        let info = clientSummaryCache.get(rawTitle);
+        if (!info) {
+          const res = await fetch(`/api/article-summary?title=${encodeURIComponent(rawTitle)}`);
+          info = await res.json();
+          clientSummaryCache.set(rawTitle, info);
+        }
+        const shortExtract = (info.extract || "No summary available.").split(/(?<=[.!?])\s+/).slice(0, 2).join(" ");
+        cardEl.innerHTML = `
+          ${info.thumbnail ? `<img src="${escapeHtml(info.thumbnail)}" alt="" loading="lazy" />` : ""}
+          <div style="min-width:0">
+            ${info.description ? `<div class="node-inspector-desc">${escapeHtml(info.description)}</div>` : ""}
+            <div>${escapeHtml(shortExtract)}</div>
+            <a class="node-inspector-link mono" href="${escapeHtml(info.wiki_url)}" target="_blank" rel="noopener">Open on Wikipedia ↗</a>
+          </div>
+        `;
+        cardEl.dataset.loaded = "1";
+      } catch (err) {
+        cardEl.innerHTML = `<div style="color:var(--accent-danger)">Failed to load article summary.</div>`;
+      }
+    }
+
+    // ---------- Load Galaxy & AS Topology ----------
+    async function initData() {
+      try {
+        const [uRes, asRes] = await Promise.all([
+          fetch("/api/universe?limit=2400"),
+          fetch("/api/as-topology"),
+        ]);
+        const uData = await uRes.json();
+        const asData = await asRes.json();
+        universe.nodes = uData.nodes;
+        universe.edges = uData.edges;
+        universe.as_clusters = uData.as_clusters || [];
+        universe.nodeById = new Map(uData.nodes.map(n => [n.id, n]));
+
+        graphMeta.textContent =
+          `${uData.total_nodes.toLocaleString()} nodes · ${uData.total_edges.toLocaleString()} edges · ${uData.active_as_count || 0} AS · ${uData.mapped_mb} MB mmap`;
+        waveStatus.textContent = `${uData.active_as_count || 0} Autonomous Systems ready · Click any node or Random Pair`;
+
+        if (asData.available && asData.as_list.length) {
+          const opts = `<option value="">None</option>` + asData.as_list.map(a =>
+            `<option value="${a.asn}">${escapeHtml(a.name)} [${a.tier || ""}]</option>`
+          ).join("");
+          avoidAsSelect.innerHTML = opts;
+          preferAsSelect.innerHTML = opts;
+        }
+        resetCamera();
+      } catch (e) {
+        graphMeta.textContent = "Backend unreachable";
+      }
+    }
+
+    function wireAutocomplete(inputEl, dropEl) {
+      let timer = null;
+      inputEl.addEventListener("input", () => {
+        clearTimeout(timer);
+        const q = inputEl.value.trim();
+        if (q.length < 1) { dropEl.classList.remove("open"); return; }
+        timer = setTimeout(async () => {
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&limit=10`);
+          const data = await res.json();
+          if (!data.results.length) { dropEl.classList.remove("open"); return; }
+          dropEl.innerHTML = data.results.map(r => `
+            <div class="dropdown-item" data-title="${escapeHtml(r.title)}">
+              <span>${escapeHtml(r.title)}</span>
+              <span class="deg-pill mono">AS-${r.asn} · out ${r.out_deg}</span>
+            </div>
+          `).join("");
+          dropEl.classList.add("open");
+        }, 140);
+      });
+      dropEl.addEventListener("mousedown", (e) => {
+        const item = e.target.closest(".dropdown-item");
+        if (!item) return;
+        inputEl.value = item.dataset.title;
+        dropEl.classList.remove("open");
+      });
+      inputEl.addEventListener("blur", () => setTimeout(() => dropEl.classList.remove("open"), 150));
+    }
+    wireAutocomplete(startInput, startDrop);
+    wireAutocomplete(targetInput, targetDrop);
+
+    function prepareSpreadLayout(data) {
+      const nodesPos = new Map();
+      const startId = data.start.id, targetId = data.target.id;
+      const pathIds = (data.path || []).map(p => p.id);
+      const pathSet = new Set(pathIds);
+      const borderEdges = new Set();
+
+      const startX = -410, targetX = 410, span = targetX - startX;
+      const metaMap = data.visual.nodes || {};
+      const getMeta = (id) => metaMap[String(id)] || { id, title: `#${id}`, out_deg: 0, in_deg: 0, asn: 0, as_name: "AS-0", side: "fwd", depth: 0 };
+
+      nodesPos.set(startId, { x: startX, y: 0, meta: getMeta(startId) });
+      nodesPos.set(targetId, { x: targetX, y: 0, meta: getMeta(targetId) });
+
+      if (pathIds.length > 2) {
+        const hops = pathIds.length - 1;
+        for (let i = 1; i < hops; i++) {
+          const t = i / hops;
+          nodesPos.set(pathIds[i], { x: startX + t * span, y: Math.sin(t * Math.PI) * -22, meta: getMeta(pathIds[i]) });
+        }
+      }
+
+      const isBgp = data.algorithm === "bgp_policy";
+      const asZones = [];
+
+      if (isBgp) {
+        if (pathIds.length >= 2) {
+          let segStart = 0;
+          for (let i = 0; i < pathIds.length; i++) {
+            const curAsn = data.path[i].asn;
+            const nxtAsn = i + 1 < pathIds.length ? data.path[i + 1].asn : null;
+            if (nxtAsn !== null && nxtAsn !== curAsn) borderEdges.add(`${pathIds[i]}->${pathIds[i + 1]}`);
+            if (nxtAsn !== curAsn) {
+              asZones.push({
+                asn: curAsn,
+                name: data.path[i].as_name || `AS-${curAsn}`,
+                x1: nodesPos.get(pathIds[segStart]).x - 62,
+                x2: nodesPos.get(pathIds[i]).x + 62,
+              });
+              segStart = i + 1;
+            }
+          }
+        }
+
+        const outageIds = new Set(data.visual.outage_failed_nodes || []);
+        for (const [u, v] of (data.visual.outage_cut_edges || [])) { outageIds.add(u); outageIds.add(v); }
+        let oIdx = 0;
+        for (const oid of outageIds) {
+          if (!nodesPos.has(oid)) {
+            const frac = (oIdx + 1) / (outageIds.size + 1);
+            nodesPos.set(oid, { x: startX + frac * span, y: 148 + (oIdx % 2) * 32, meta: getMeta(oid) });
+            oIdx++;
+          }
+        }
+
+        for (const wave of data.visual.waves) {
+          const byParent = new Map();
+          for (const [u, v] of wave.edges) {
+            if (!nodesPos.has(v)) {
+              if (!byParent.has(u)) byParent.set(u, []);
+              byParent.get(u).push(v);
+            }
+          }
+          for (const [u, children] of byParent) {
+            const pu = nodesPos.get(u) || { x: startX, y: 0 };
+            children.forEach((cid, idx) => {
+              const frac = children.length === 1 ? 0 : (idx / (children.length - 1)) - 0.5;
+              const angle = frac * Math.PI * 1.4 + (hash01(cid, 5) - 0.5) * 0.22;
+              const radius = 82 + hash01(cid, 9) * 135;
+              nodesPos.set(cid, {
+                x: pu.x + Math.cos(angle) * radius * 0.7 + 16,
+                y: pu.y + Math.sin(angle) * radius * 1.1,
+                meta: getMeta(cid),
+              });
+            });
+          }
+        }
+      } else {
+        const maxFwdDepth = Math.max(1, ...data.visual.waves.filter(w => w.side === "fwd").map(w => w.depth));
+        const maxRevDepth = Math.max(1, ...data.visual.waves.filter(w => w.side === "rev").map(w => w.depth));
+        const isBi = data.algorithm === "bidirectional_bfs";
+        for (const wave of data.visual.waves) {
+          const newNodes = [];
+          for (const [, child] of wave.edges) if (!nodesPos.has(child)) newNodes.push(child);
+          const count = newNodes.length;
+          if (!count) continue;
+          const isFwd = wave.side === "fwd";
+          const originX = isFwd ? startX : targetX;
+          const maxD = isFwd ? maxFwdDepth : maxRevDepth;
+          const reach = isBi ? 345 : 730;
+          const baseRadius = 90 + ((wave.depth - 1) / Math.max(1, maxD)) * (reach - 90);
+          const angleSpread = isBi ? Math.PI * 0.9 : Math.PI * 0.84;
+          newNodes.forEach((nid, idx) => {
+            const frac = count === 1 ? 0 : (idx / (count - 1)) - 0.5;
+            const push = frac >= 0 ? 0.14 : -0.14;
+            const theta = (frac * angleSpread) + push + (hash01(nid, 3) - 0.5) * 0.08;
+            const r = baseRadius + (hash01(nid, 7) - 0.5) * 44;
+            nodesPos.set(nid, { x: originX + (isFwd ? Math.cos(theta) : -Math.cos(theta)) * r, y: Math.sin(theta) * r * 0.86, meta: getMeta(nid) });
+          });
+        }
+      }
+
+      anim.nodesPos = nodesPos;
+      anim.asZones = asZones;
+      anim.pathSet = pathSet;
+      anim.borderEdges = borderEdges;
+      anim.waveIndex = 0;
+      anim.waveProgress = 0;
+      anim.finished = data.visual.waves.length === 0;
+      anim.finishPulse = 0;
+      anim.ripples = [];
+      anim.lastTime = performance.now();
+      spawnWaveRipple(0);
+    }
+
+    function spawnWaveRipple(wIdx) {
+      if (!trace || wIdx >= trace.visual.waves.length) return;
+      const w = trace.visual.waves[wIdx];
+      let origin = null, color = cssVar("--accent-cobalt");
+      if (trace.algorithm === "bgp_policy") {
+        const firstEdge = w.edges[0];
+        origin = firstEdge ? anim.nodesPos.get(firstEdge[0]) : anim.nodesPos.get(trace.start.id);
+        color = w.side === "border" ? cssVar("--accent-plum") : asColor(w.from_asn, 1);
+      } else {
+        origin = w.side === "fwd" ? anim.nodesPos.get(trace.start.id) : anim.nodesPos.get(trace.target.id);
+        color = w.side === "fwd" ? cssVar("--accent-cobalt") : cssVar("--accent-terracotta");
+      }
+      if (!origin) return;
+      anim.ripples.push({ x: origin.x, y: origin.y, r: 12, maxR: w.side === "border" ? 185 : (115 + w.depth * 38), color, alpha: 0.45 });
+    }
+
+    function updateInspector(data) {
+      inspector.classList.add("open");
+      reconvCard.style.display = "none";
+
+      if (data.fib_cache) {
+        const fc = data.fib_cache;
+        const isHit = fc.status === "FIB_HIT";
+        fibStrip.classList.add("open");
+        fibStrip.innerHTML = `
+          <span class="fib-badge ${isHit ? "hit" : "miss"}">${fc.status} · ${fc.lookup_ms} ms</span>
+          <span>Hit Rate ${fc.hit_ratio_pct}% (${fc.entries}/${fc.capacity})</span>
+        `;
+      } else {
+        fibStrip.classList.remove("open");
+      }
+
+      if (data.algorithm === "bgp_policy") {
+        asPathSection.style.display = "block";
+        statsHeading.textContent = "BGP Policy vs. Exact Bi-BFS";
+        statsHead.innerHTML = `<tr><th>Metric</th><th>BGP/OSPF</th><th>Bi-BFS</th></tr>`;
+
+        statusCard.className = data.found ? "status-card" : "status-card miss";
+        statusCard.textContent = data.found
+          ? `${data.routing_mode} · ${data.hops} hops · TTL ${data.ttl_remaining} remaining · Verified`
+          : `Packet Dropped — ${data.status}`;
+
+        if (data.reconvergence) {
+          const rc = data.reconvergence;
+          const sign = rc.hop_penalty >= 0 ? `+${rc.hop_penalty}` : `${rc.hop_penalty}`;
+          reconvCard.style.display = "block";
+          reconvCard.innerHTML = `
+            <strong>${rc.as_path_changed ? "BGP Inter-AS Reconvergence" : "OSPF Intra-AS Fast Reroute"}</strong><br/>
+            Pre-outage: <span class="mono">${rc.pre_outage_hops} hops</span> → Post-outage: <span class="mono">${rc.post_outage_hops} hops (${sign})</span>
+            ${rc.withdrawn_count ? `<br/>Withdrew ${rc.withdrawn_count} failed RIB route(s)` : ""}
+          `;
+        }
+
+        if (data.as_path && data.as_path.length) {
+          const rels = data.rel_path || [];
+          asPathChain.innerHTML = data.as_path.map((a, idx) => {
+            let sep = "";
+            if (idx > 0) {
+              const prevAs = data.as_path[idx - 1].asn;
+              const rel = rels[idx - 1] || "p2p";
+              sep = `<button class="rel-btn mono cut-peering-btn" data-from="${prevAs}" data-to="${a.asn}" title="Click to sever peering AS-${prevAs} -> AS-${a.asn}">${REL_LABEL[rel] || rel}</button>`;
+            }
+            return `${sep}<span class="as-tag" style="border-left-color:${asColor(a.asn, 1)}" title="${escapeHtml(a.name)}">${escapeHtml(a.name)}</span>`;
+          }).join("");
+          vfMeta.textContent = data.is_valley_free
+            ? `VALLEY-FREE OK · Pruned ${data.valley_pruned_routes || 0} invalid transit path(s)`
+            : `VALLEY VIOLATION PERMITTED (enforcement disabled)`;
+        } else {
+          asPathChain.innerHTML = `<span style="color:var(--text-muted)">No convergent AS_PATH</span>`;
+          vfMeta.textContent = data.valley_pruned_routes ? `Pruned ${data.valley_pruned_routes} valley path(s)` : "";
+        }
+
+        const ex = data.exact_baseline;
+        statsBody.innerHTML = `
+          <tr><td>Article Hops</td><td>${data.found ? data.hops : "—"}</td><td>${ex.found ? ex.hops : "—"}</td></tr>
+          <tr><td>Nodes Visited</td><td>${(data.visited_nodes || 0).toLocaleString()}</td><td>${ex.visited_nodes.toLocaleString()}</td></tr>
+          <tr><td>Stretch Factor</td><td>${data.stretch_factor ? data.stretch_factor + "x" : "—"}</td><td>1.00x</td></tr>
+          <tr><td>Latency</td><td>${data.elapsed_ms} ms</td><td>${(ex.elapsed_us / 1000).toFixed(2)} ms</td></tr>
+        `;
+        speedupBadge.textContent = (data.found && data.stretch_factor)
+          ? `Active RIB #${data.selected_rib_index || 1} · Stretch ${data.stretch_factor}x` : "";
+
+        const borderIds = new Set((data.border_crossings || []).map(b => b.from_node.id));
+        if (data.path && data.path.length) {
+          let html = "";
+          data.path.forEach((p, i) => {
+            const isMid = i > 0 && i < data.path.length - 1;
+            const rawT = p.raw_title || p.title.replace(/ /g, "_");
+            html += `
+              <div class="hop-row">
+                <div class="hop-left">
+                  <span class="hop-num mono">${i}</span>
+                  <button class="hop-title-btn inspect-node-btn" data-raw="${escapeHtml(rawT)}" title="Click to inspect Wikipedia summary">${escapeHtml(p.title)}</button>
+                </div>
+                <div style="display:flex;gap:4px;align-items:center">
+                  ${borderIds.has(p.id) ? `<span class="tag-sm tag-asbr mono">ASBR</span>` : ""}
+                  <span class="tag-sm mono" style="border-left:2px solid ${asColor(p.asn, 1)}">AS-${p.asn}</span>
+                  ${isMid ? `<button class="btn-cut mono fail-router-btn" data-id="${p.id}" data-title="${escapeHtml(p.title)}" title="Fail this router">DOWN</button>` : ""}
+                </div>
+              </div>
+              <div class="node-inspector-card" data-raw="${escapeHtml(rawT)}"></div>
+            `;
+            if (i + 1 < data.path.length) {
+              const nxt = data.path[i + 1];
+              const isB = p.asn !== nxt.asn;
+              html += `
+                <div class="hop-edge-row ${isB ? "egp" : ""}">
+                  <span class="mono">${isB ? "EGP Border Crossing" : "IGP Intra-AS Link"}</span>
+                  <button class="btn-cut mono cut-edge-btn" data-u="${p.id}" data-v="${nxt.id}" data-label="${escapeHtml(p.title)} -> ${escapeHtml(nxt.title)}">CUT</button>
+                </div>
+              `;
+            }
+          });
+          pathList.innerHTML = html;
+        } else {
+          pathList.innerHTML = `<div style="font-size:11.5px;color:var(--text-muted)">Restore outages, increase TTL, or disable Valley-Free to inspect alternate paths.</div>`;
+        }
+
+        if (data.rib_candidates && data.rib_candidates.length) {
+          ribSection.style.display = "block";
+          ribBox.innerHTML = data.rib_candidates.map((r, i) => {
+            const st = r.status || "BACKUP";
+            const cls = st === "ACTIVE" ? "active" : (st.startsWith("WITHDRAWN") ? "withdrawn" : "");
+            const chain = r.as_path.map((a, idx) =>
+              idx === 0 ? `AS-${a}` : ` ${REL_LABEL[(r.rel_path || [])[idx - 1]] || "->"} AS-${a}`
+            ).join("");
+            return `
+              <div class="rib-card ${cls}">
+                <div><strong>#${i + 1}</strong> ${chain}</div>
+                <div style="font-size:10px;opacity:0.8;margin-top:2px">LP ${r.local_pref} · ${r.is_valley_free ? "VF" : "VALLEY"} · ${escapeHtml(st)}</div>
+              </div>
+            `;
+          }).join("");
+        } else {
+          ribSection.style.display = "none";
+        }
+      } else {
+        asPathSection.style.display = "none";
+        ribSection.style.display = "none";
+        statsHeading.textContent = "C++ Engine Benchmark (Exact)";
+        statsHead.innerHTML = `<tr><th>Metric</th><th>Bi-BFS</th><th>BFS</th></tr>`;
+        const activeStats = data.stats[data.algorithm];
+        const bi = data.stats.bidirectional_bfs, bfs = data.stats.bfs;
+        statusCard.className = activeStats.found ? "status-card" : "status-card miss";
+        statusCard.textContent = activeStats.found
+          ? `Exact Shortest Path · ${activeStats.hops} hops · Edge-Verified`
+          : `Unreachable (${activeStats.status})`;
+
+        statsBody.innerHTML = `
+          <tr><td>Hops</td><td>${bi.found ? bi.hops : "—"}</td><td>${bfs.found ? bfs.hops : "—"}</td></tr>
+          <tr><td>Nodes Visited</td><td>${bi.visited_nodes.toLocaleString()}</td><td>${bfs.visited_nodes.toLocaleString()}</td></tr>
+          <tr><td>Edges Scanned</td><td>${bi.examined_edges.toLocaleString()}</td><td>${bfs.examined_edges.toLocaleString()}</td></tr>
+          <tr><td>C++ Latency</td><td>${bi.elapsed_us} us</td><td>${bfs.elapsed_us} us</td></tr>
+        `;
+        speedupBadge.textContent = (bi.visited_nodes && bfs.visited_nodes)
+          ? `Bi-BFS explored ${(bfs.visited_nodes / bi.visited_nodes).toFixed(1)}x fewer nodes` : "";
+
+        pathList.innerHTML = data.path.length ? data.path.map((p, i) => {
+          const rawT = p.raw_title || p.title.replace(/ /g, "_");
+          return `
+            <div class="hop-row">
+              <div class="hop-left">
+                <span class="hop-num mono">${i}</span>
+                <button class="hop-title-btn inspect-node-btn" data-raw="${escapeHtml(rawT)}" title="Click to inspect Wikipedia summary">${escapeHtml(p.title)}</button>
+              </div>
+              <span class="tag-sm mono" style="border-left:2px solid ${asColor(p.asn, 1)}">AS-${p.asn}</span>
+            </div>
+            <div class="node-inspector-card" data-raw="${escapeHtml(rawT)}"></div>
+          `;
+        }).join("") : `<div style="font-size:11.5px;color:var(--text-muted)">No directed hyperlink path found.</div>`;
+      }
+    }
+
+    pathList.addEventListener("click", (e) => {
+      const inspectBtn = e.target.closest(".inspect-node-btn");
+      if (inspectBtn) {
+        const row = inspectBtn.closest(".hop-row");
+        const card = row && row.nextElementSibling;
+        if (card && card.classList.contains("node-inspector-card")) {
+          toggleNodeSummary(inspectBtn.dataset.raw, card);
+        }
+        return;
+      }
+      const cutBtn = e.target.closest(".cut-edge-btn");
+      if (cutBtn) {
+        const u = Number(cutBtn.dataset.u), v = Number(cutBtn.dataset.v);
+        outages.cutEdges.set(`${u}-${v}`, { u, v, label: cutBtn.dataset.label });
+        renderOutageChips();
+        runSearch();
+        return;
+      }
+      const failBtn = e.target.closest(".fail-router-btn");
+      if (failBtn) {
+        const id = Number(failBtn.dataset.id);
+        outages.failedNodes.set(id, { id, label: failBtn.dataset.title });
+        renderOutageChips();
+        runSearch();
+      }
+    });
+
+    asPathChain.addEventListener("click", (e) => {
+      const peerBtn = e.target.closest(".cut-peering-btn");
+      if (!peerBtn) return;
+      const a = Number(peerBtn.dataset.from), b = Number(peerBtn.dataset.to);
+      outages.cutAsLinks.set(`${a}-${b}`, { a, b, label: `AS-${a} -> AS-${b}` });
+      renderOutageChips();
+      runSearch();
+    });
+
+    async function runSearch() {
+      const s = startInput.value.trim(), t = targetInput.value.trim();
+      if (!s || !t) { waveStatus.textContent = "Select both Origin and Destination articles."; return; }
+      runBtn.disabled = true; runBtn.textContent = "Computing...";
+
+      try {
+        const algo = algoSelect.value;
+        let url;
+        if (algo === "bgp_policy") {
+          const params = new URLSearchParams({
+            start: s, target: t,
+            ttl: String(Math.max(1, Math.min(32, Number(ttlInput.value) || 16))),
+            avoid_tier1_hubs: String(tier1Check.checked),
+            valley_free: String(valleyFreeCheck.checked),
+          });
+          if (avoidAsSelect.value) params.set("avoid_asns", avoidAsSelect.value);
+          if (preferAsSelect.value) params.set("preferred_asns", preferAsSelect.value);
+          if (outages.cutEdges.size) params.set("cut_edges", [...outages.cutEdges.keys()].join(","));
+          if (outages.failedNodes.size) params.set("failed_nodes", [...outages.failedNodes.keys()].join(","));
+          if (outages.cutAsLinks.size) params.set("cut_as_links", [...outages.cutAsLinks.keys()].join(","));
+          url = `/api/bgp-trace?${params.toString()}`;
+        } else {
+          url = `/api/trace?start=${encodeURIComponent(s)}&target=${encodeURIComponent(t)}&algorithm=${algo}`;
+        }
+
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) { waveStatus.textContent = data.detail || "Search failed"; return; }
+        trace = data;
+        startInput.value = data.start.title;
+        targetInput.value = data.target.title;
+        mode = "spread";
+
+        // Hydrate human-readable outage chip labels if loaded from deep-link URL
+        if (data.policy) {
+          for (const ce of (data.policy.cut_edges || [])) {
+            const k = `${ce.u}-${ce.v}`;
+            if (outages.cutEdges.has(k)) {
+              outages.cutEdges.get(k).label = `${ce.u_title} -> ${ce.v_title}`;
+            }
+          }
+          for (const fn of (data.policy.failed_nodes || [])) {
+            if (outages.failedNodes.has(fn.id)) {
+              outages.failedNodes.get(fn.id).label = fn.title;
+            }
+          }
+          renderOutageChips();
+        }
+
+        updateInspector(data);
+        syncUrlBar();
+        requestAnimationFrame(() => {
+          resizeCanvas();
+          resetCamera();
+          prepareSpreadLayout(data);
+        });
+      } catch (err) {
+        waveStatus.textContent = "Backend request failed.";
+      } finally {
+        runBtn.disabled = false;
+        syncAlgoUI();
+      }
+    }
+
+    async function pickRandomPair() {
+      randomBtn.disabled = true;
+      clearOutages(false);
+      try {
+        const res = await fetch("/api/random-pair?cross_as=true");
+        const data = await res.json();
+        startInput.value = data.start.title;
+        targetInput.value = data.target.title;
+        await runSearch();
+      } finally { randomBtn.disabled = false; }
+    }
+
+    runBtn.addEventListener("click", runSearch);
+    randomBtn.addEventListener("click", pickRandomPair);
+    swapBtn.addEventListener("click", () => { const tmp = startInput.value; startInput.value = targetInput.value; targetInput.value = tmp; });
+    algoSelect.addEventListener("change", () => { syncAlgoUI(); if (trace) runSearch(); });
+    [valleyFreeCheck, ttlInput, tier1Check, avoidAsSelect, preferAsSelect].forEach(el => {
+      el.addEventListener("change", () => { if (trace && algoSelect.value === "bgp_policy") runSearch(); });
+    });
+    replayBtn.addEventListener("click", () => { if (!trace) return; mode = "spread"; prepareSpreadLayout(trace); });
+    galaxyBtn.addEventListener("click", () => {
+      mode = "galaxy";
+      inspector.classList.remove("open");
+      waveStatus.textContent = "AS Topology View · Hover or click any node";
+      requestAnimationFrame(() => { resizeCanvas(); resetCamera(); });
+    });
+    resetCamBtn.addEventListener("click", resetCamera);
+
+    // ---------- Pointer Interactions ----------
+    function canvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function findNodeUnderCursor(sx, sy) {
+      const w = screenToWorld(sx, sy), hitR2 = (11 / cam.zoom) ** 2;
+      let best = null, bestD = hitR2;
+      if (mode === "spread" && trace) {
+        for (const [, n] of anim.nodesPos) {
+          const d2 = (n.x - w.x) ** 2 + (n.y - w.y) ** 2;
+          if (d2 < bestD) { bestD = d2; best = n.meta; }
+        }
+      } else {
+        for (const n of universe.nodes) {
+          const d2 = (n.x - w.x) ** 2 + (n.y - w.y) ** 2;
+          if (d2 < bestD) { bestD = d2; best = n; }
+        }
+      }
+      return best;
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+      nodeMenu.style.display = "none"; isDragging = true; dragMoved = false;
+      lastMouse = { x: e.clientX, y: e.clientY }; canvas.classList.add("dragging");
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (isDragging) {
+        const dx = e.clientX - lastMouse.x, dy = e.clientY - lastMouse.y;
+        if (Math.abs(dx) + Math.abs(dy) > 3) dragMoved = true;
+        cam.x += dx / cam.zoom; cam.y += dy / cam.zoom; lastMouse = { x: e.clientX, y: e.clientY };
+        tooltip.style.display = "none"; return;
+      }
+      const pt = canvasCoords(e);
+      if (pt.x < 0 || pt.y < 0 || pt.x > stageW || pt.y > stageH) {
+        tooltip.style.display = "none"; return;
+      }
+      hoveredNode = findNodeUnderCursor(pt.x, pt.y);
+      if (hoveredNode) {
+        canvas.style.cursor = "pointer"; tooltip.style.display = "block";
+        tooltip.style.left = `${Math.min(e.clientX + 14, window.innerWidth - 290)}px`;
+        tooltip.style.top = `${Math.min(e.clientY + 14, window.innerHeight - 100)}px`;
+        tooltip.innerHTML = `
+          <strong>${escapeHtml(hoveredNode.title)}</strong><br/>
+          <span class="mono" style="color:${asColor(hoveredNode.asn, 1)};font-weight:600">${escapeHtml(hoveredNode.as_name || ("AS-" + hoveredNode.asn))}</span><br/>
+          <span class="mono" style="color:var(--text-muted);font-size:10.5px">ID #${hoveredNode.id} · out ${hoveredNode.out_deg} · in ${hoveredNode.in_deg}</span>
+        `;
+      } else { canvas.style.cursor = "grab"; tooltip.style.display = "none"; }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (!isDragging) return;
+      isDragging = false; canvas.classList.remove("dragging");
+      if (!dragMoved) {
+        const pt = canvasCoords(e);
+        const clicked = findNodeUnderCursor(pt.x, pt.y);
+        if (clicked) {
+          nodeMenu.style.display = "flex";
+          nodeMenu.style.left = `${Math.min(e.clientX + 8, window.innerWidth - 210)}px`;
+          nodeMenu.style.top = `${Math.min(e.clientY + 8, window.innerHeight - 190)}px`;
+          nodeMenu.innerHTML = `
+            <div class="menu-head">${escapeHtml(clicked.title)}<div class="mono" style="font-size:10px;color:${asColor(clicked.asn, 1)}">AS-${clicked.asn}</div></div>
+            <button data-act="start">Set as Origin</button>
+            <button data-act="target">Set as Destination</button>
+            <button data-act="fail">Simulate Router Down</button>
+            <button data-act="block">Block Transit AS-${clicked.asn}</button>
+            <button data-act="wiki">Open Wikipedia Article</button>
+          `;
+          nodeMenu.onclick = (ev) => {
+            const act = ev.target.dataset.act;
+            if (act === "start") { clearOutages(false); startInput.value = clicked.title; }
+            if (act === "target") { clearOutages(false); targetInput.value = clicked.title; }
+            if (act === "fail") {
+              algoSelect.value = "bgp_policy";
+              outages.failedNodes.set(clicked.id, { id: clicked.id, label: clicked.title });
+              renderOutageChips();
+              if (startInput.value && targetInput.value) runSearch();
+            }
+            if (act === "block" && clicked.asn) {
+              algoSelect.value = "bgp_policy"; syncAlgoUI(); avoidAsSelect.value = String(clicked.asn);
+              if (startInput.value && targetInput.value) runSearch();
+            }
+            if (act === "wiki") window.open(`https://en.wikipedia.org/wiki/${encodeURIComponent(clicked.title.replace(/ /g, "_"))}`, "_blank");
+            nodeMenu.style.display = "none";
+          };
+        }
+      }
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const pt = canvasCoords(e);
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      const before = screenToWorld(pt.x, pt.y);
+      cam.zoom = Math.max(0.22, Math.min(6.0, cam.zoom * factor));
+      const after = screenToWorld(pt.x, pt.y);
+      cam.x += after.x - before.x; cam.y += after.y - before.y;
+    }, { passive: false });
+
+    // ---------- Architectural Canvas Renderer ----------
+    function drawDotGrid() {
+      const step = Math.max(24, 36 * cam.zoom);
+      const ox = ((stageW / 2 + cam.x * cam.zoom) % step + step) % step;
+      const oy = ((stageH / 2 + cam.y * cam.zoom) % step + step) % step;
+      ctx.fillStyle = cssVar("--grid-dot");
+      for (let x = ox; x < stageW; x += step) {
+        for (let y = oy; y < stageH; y += step) {
+          ctx.fillRect(x, y, 1.4, 1.4);
+        }
+      }
+    }
+
+    function drawGalaxy(dimmed) {
+      const aScale = dimmed ? 0.16 : 1.0;
+
+      for (const c of universe.as_clusters) {
+        const p = worldToScreen(c.cx, c.cy), sr = c.r * cam.zoom;
+        if (p.x + sr < 0 || p.x - sr > stageW || p.y + sr < 0 || p.y - sr > stageH) continue;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sr, 0, Math.PI * 2);
+        ctx.fillStyle = asColor(c.asn, 0.07 * aScale);
+        ctx.fill();
+        ctx.strokeStyle = asColor(c.asn, 0.32 * aScale);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        if (!dimmed && cam.zoom > 0.5) {
+          ctx.font = "600 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.fillStyle = asColor(c.asn, 0.92);
+          ctx.textAlign = "center";
+          ctx.fillText(c.name.slice(0, 26), p.x, p.y - sr - 5);
+          ctx.textAlign = "start";
+        }
+      }
+
+      const borderCol = cssVar("--border-strong");
+      ctx.lineWidth = 0.7;
+      for (const [u, v, isInter] of universe.edges) {
+        const a = universe.nodeById.get(u), b = universe.nodeById.get(v);
+        if (!a || !b) continue;
+        const sa = worldToScreen(a.x, a.y), sb = worldToScreen(b.x, b.y);
+        ctx.strokeStyle = isInter ? cssVar("--accent-plum") : borderCol;
+        ctx.globalAlpha = (isInter ? 0.14 : 0.12) * aScale;
+        ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const n of universe.nodes) {
+        const p = worldToScreen(n.x, n.y);
+        if (p.x < -12 || p.x > stageW + 12 || p.y < -12 || p.y > stageH + 12) continue;
+        const r = Math.max(1.4, (1.5 + n.weight * 3.1) * Math.sqrt(cam.zoom));
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = asColor(n.asn, (0.42 + n.weight * 0.52) * aScale);
+        ctx.fill();
+      }
+    }
+
+    function drawSegment(p1, p2, progress, color, width, alpha, dashed = false, arrow = false) {
+      const ex = p1.x + (p2.x - p1.x) * progress;
+      const ey = p1.y + (p2.y - p1.y) * progress;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      if (dashed) ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(ex, ey); ctx.stroke();
+      if (arrow && progress > 0.85) {
+        const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+        const ax = ex - Math.cos(ang) * 9, ay = ey - Math.sin(ang) * 9;
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ax - Math.cos(ang - 0.4) * 7, ay - Math.sin(ang - 0.4) * 7);
+        ctx.lineTo(ax - Math.cos(ang + 0.4) * 7, ay - Math.sin(ang + 0.4) * 7);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawTag(x, y, text, accentColor) {
+      ctx.font = "600 11px Inter, -apple-system, sans-serif";
+      const w = ctx.measureText(text).width + 16, h = 21, rx = x - w / 2, ry = y - h - 11;
+      ctx.fillStyle = cssVar("--pill-bg");
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath(); ctx.roundRect(rx, ry, w, h, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = cssVar("--pill-text");
+      ctx.textAlign = "center";
+      ctx.fillText(text, x, ry + 14.5);
+      ctx.textAlign = "start";
+    }
+
+    function drawSpread(now) {
+      const dt = Math.min(60, now - anim.lastTime);
+      anim.lastTime = now;
+      const waves = trace.visual.waves || [];
+      const isBgp = trace.algorithm === "bgp_policy";
+
+      const colCobalt = cssVar("--accent-cobalt");
+      const colTerra = cssVar("--accent-terracotta");
+      const colSage = cssVar("--accent-sage");
+      const colPlum = cssVar("--accent-plum");
+      const colOchre = cssVar("--accent-ochre");
+      const colDanger = cssVar("--accent-danger");
+
+      if (!anim.finished && waves.length > 0) {
+        anim.waveProgress += dt / Number(speedSlider.value);
+        if (anim.waveProgress >= 1) {
+          anim.waveProgress = 0; anim.waveIndex += 1;
+          if (anim.waveIndex >= waves.length) {
+            anim.finished = true; anim.waveIndex = waves.length;
+            if (trace.visual.meeting_edge) {
+              const m = anim.nodesPos.get(trace.visual.meeting_edge[1]);
+              if (m) anim.ripples.push({ x: m.x, y: m.y, r: 8, maxR: 210, color: colSage, alpha: 0.7 });
+            }
+          } else spawnWaveRipple(anim.waveIndex);
+        }
+        const cur = waves[Math.min(anim.waveIndex, waves.length - 1)];
+        waveStatus.textContent = isBgp
+          ? (cur.side === "border" ? `Hop ${cur.step}/${waves.length} · ASBR Border Crossing AS-${cur.from_asn} -> AS-${cur.to_asn}` : `Hop ${cur.step}/${waves.length} · OSPF Intra-AS Spread (AS-${cur.from_asn})`)
+          : `Wave ${Math.min(anim.waveIndex + 1, waves.length)}/${waves.length}`;
+      } else {
+        anim.finishPulse += dt * 0.0024;
+        waveStatus.textContent = isBgp
+          ? (trace.found ? `Converged · ${trace.hops} hops · ${trace.is_valley_free ? "Valley-Free" : "Valley Permitted"}` : `Packet Dropped: ${trace.status}`)
+          : (trace.path.length ? `Verified exact ${trace.path.length - 1}-hop shortest path` : `Unreachable`);
+      }
+
+      if (isBgp && anim.asZones.length) {
+        for (const z of anim.asZones) {
+          const tl = worldToScreen(z.x1, -200), br = worldToScreen(z.x2, 200);
+          ctx.save();
+          ctx.fillStyle = asColor(z.asn, 0.08);
+          ctx.strokeStyle = asColor(z.asn, 0.45);
+          ctx.lineWidth = 1.1;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.roundRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y, 8); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.fillStyle = asColor(z.asn, 0.95);
+          ctx.textAlign = "center";
+          ctx.fillText(z.name, (tl.x + br.x) / 2, tl.y + 16);
+          ctx.textAlign = "start";
+          ctx.restore();
+        }
+      }
+
+      for (let i = anim.ripples.length - 1; i >= 0; i--) {
+        const rp = anim.ripples[i];
+        rp.r += dt * 0.24; rp.alpha *= Math.pow(0.994, dt);
+        if (rp.alpha < 0.02 || rp.r > rp.maxR) { anim.ripples.splice(i, 1); continue; }
+        const sp = worldToScreen(rp.x, rp.y);
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, rp.r * cam.zoom, 0, Math.PI * 2);
+        ctx.strokeStyle = rp.color; ctx.globalAlpha = rp.alpha; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
+      }
+
+      if (isBgp) {
+        for (const [u, v] of (trace.visual.outage_cut_edges || [])) {
+          const nu = anim.nodesPos.get(u), nv = anim.nodesPos.get(v);
+          if (!nu || !nv) continue;
+          const pu = worldToScreen(nu.x, nu.y), pv = worldToScreen(nv.x, nv.y);
+          drawSegment(pu, pv, 1, colDanger, 2, 0.85, true);
+          drawTag((pu.x + pv.x) / 2, (pu.y + pv.y) / 2 + 10, "LINK CUT", colDanger);
+        }
+        for (const fid of (trace.visual.outage_failed_nodes || [])) {
+          const fn = anim.nodesPos.get(fid);
+          if (!fn) continue;
+          const pf = worldToScreen(fn.x, fn.y);
+          ctx.beginPath(); ctx.arc(pf.x, pf.y, 8, 0, Math.PI * 2);
+          ctx.fillStyle = cssVar("--danger-bg"); ctx.fill();
+          ctx.strokeStyle = colDanger; ctx.lineWidth = 1.8; ctx.stroke();
+          drawTag(pf.x, pf.y + 32, `DOWN: ${fn.meta.title}`, colDanger);
+        }
+      }
+
+      const visibleIds = new Set([trace.start.id, trace.target.id]);
+      const completedWaves = anim.finished ? waves.length : anim.waveIndex;
+      for (let wIdx = 0; wIdx <= completedWaves && wIdx < waves.length; wIdx++) {
+        const w = waves[wIdx];
+        const prog = wIdx < completedWaves ? 1.0 : Math.min(1.0, anim.waveProgress);
+        const eased = 1 - Math.pow(1 - prog, 3);
+        const color = isBgp ? (w.side === "border" ? colPlum : asColor(w.from_asn, 1)) : (w.side === "fwd" ? colCobalt : colTerra);
+        const edgeAlpha = anim.finished ? 0.2 : (wIdx < completedWaves ? 0.38 : 0.78);
+        for (const [u, v] of w.edges) {
+          const nu = anim.nodesPos.get(u), nv = anim.nodesPos.get(v);
+          if (!nu || !nv) continue;
+          const isB = isBgp && anim.borderEdges.has(`${u}->${v}`);
+          drawSegment(worldToScreen(nu.x, nu.y), worldToScreen(nv.x, nv.y), eased, isB ? colPlum : color, isB ? 2.2 : 1.1, isB ? 0.92 : edgeAlpha, isB);
+          if (eased > 0.7) visibleIds.add(v);
+        }
+      }
+
+      const dimAlpha = Number(cssVar("--node-dim")) || 0.28;
+      for (const nid of visibleIds) {
+        const n = anim.nodesPos.get(nid);
+        if (!n) continue;
+        const isStart = nid === trace.start.id, isTarget = nid === trace.target.id;
+        const onPath = anim.finished && anim.pathSet.has(nid);
+        const p = worldToScreen(n.x, n.y);
+        let color = isBgp ? asColor(n.meta.asn, 1) : (n.meta.side === "fwd" ? colCobalt : colTerra);
+        let r = 3.2 * Math.sqrt(cam.zoom);
+        if (onPath) { color = colSage; r = 6.0 * Math.sqrt(cam.zoom); }
+        if (isStart) { color = colCobalt; r = 7.8 * Math.sqrt(cam.zoom); }
+        if (isTarget) { color = colTerra; r = 7.8 * Math.sqrt(cam.zoom); }
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.globalAlpha = (anim.finished && !onPath && !isStart && !isTarget) ? dimAlpha : 1;
+        ctx.fill();
+        if (isStart || isTarget || onPath) {
+          ctx.strokeStyle = cssVar("--canvas-bg");
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      if (anim.finished && trace.path && trace.path.length > 1) {
+        const borderRel = new Map((trace.border_crossings || []).map(b => [`${b.from_node.id}->${b.to_node.id}`, b.rel]));
+        for (let i = 0; i + 1 < trace.path.length; i++) {
+          const uId = trace.path[i].id, vId = trace.path[i + 1].id;
+          const a = anim.nodesPos.get(uId), b = anim.nodesPos.get(vId);
+          if (!a || !b) continue;
+          const pa = worldToScreen(a.x, a.y), pb = worldToScreen(b.x, b.y);
+          const key = `${uId}->${vId}`;
+          const isB = anim.borderEdges.has(key);
+          drawSegment(pa, pb, 1, isB ? colPlum : colSage, isB ? 3.2 : 2.6, 0.96, isB, true);
+
+          if (isB) {
+            const relTxt = REL_LABEL[borderRel.get(key)] || "ASBR";
+            drawTag((pa.x + pb.x) / 2, (pa.y + pb.y) / 2 + 28, `ASBR · ${relTxt}`, colPlum);
+          }
+
+          const t = (anim.finishPulse - i * 0.22) % 1, frac = t < 0 ? t + 1 : t;
+          const px = pa.x + (pb.x - pa.x) * frac, py = pa.y + (pb.y - pa.y) * frac;
+          ctx.beginPath(); ctx.arc(px, py, 3.6, 0, Math.PI * 2);
+          ctx.fillStyle = colOchre; ctx.fill();
+        }
+
+        for (let i = 1; i < trace.path.length - 1; i++) {
+          const n = anim.nodesPos.get(trace.path[i].id);
+          if (!n) continue;
+          const p = worldToScreen(n.x, n.y);
+          drawTag(p.x, p.y, isBgp ? `${i}. ${n.meta.title} [AS-${n.meta.asn}]` : `${i}. ${n.meta.title}`, isBgp ? asColor(n.meta.asn, 1) : colSage);
+        }
+      }
+
+      const sp = anim.nodesPos.get(trace.start.id), tp = anim.nodesPos.get(trace.target.id);
+      if (sp) { const p = worldToScreen(sp.x, sp.y); drawTag(p.x, p.y, `ORIGIN: ${trace.start.title} [AS-${trace.start.asn}]`, colCobalt); }
+      if (tp && trace.target.id !== trace.start.id) { const p = worldToScreen(tp.x, tp.y); drawTag(p.x, p.y, `DEST: ${trace.target.title} [AS-${trace.target.asn}]`, colTerra); }
+    }
+
+    function render(now) {
+      ctx.fillStyle = cssVar("--canvas-bg");
+      ctx.fillRect(0, 0, stageW, stageH);
+      drawDotGrid();
+      drawGalaxy(mode === "spread");
+      if (mode === "spread" && trace) drawSpread(now);
+      requestAnimationFrame(render);
+    }
+
+    // ---------- Self-Playing Recruiter Showcase & 1-Click Scenarios ----------
+    const directorPill = document.getElementById("directorPill");
+    const directorStep = document.getElementById("directorStep");
+    const directorText = document.getElementById("directorText");
+    const directorNextBtn = document.getElementById("directorNextBtn");
+    const directorStopBtn = document.getElementById("directorStopBtn");
+    const scenarioDock = document.getElementById("scenarioDock");
+    const dBars = [
+      document.getElementById("dBar0"),
+      document.getElementById("dBar1"),
+      document.getElementById("dBar2"),
+    ];
+
+    let demoToken = 0;
+    let demoRunning = false;
+    let skipWaitResolver = null;
+
+    function setDirector(actIdx, kicker, htmlText) {
+      directorPill.classList.add("open");
+      scenarioDock.classList.add("hidden");
+      directorStep.textContent = kicker;
+      directorText.innerHTML = htmlText;
+      dBars.forEach((b, i) => {
+        b.classList.toggle("done", i < actIdx);
+        b.classList.toggle("active", i === actIdx);
+      });
+    }
+
+    function stopDemo(showDock = true) {
+      demoToken++;
+      demoRunning = false;
+      if (skipWaitResolver) {
+        skipWaitResolver();
+        skipWaitResolver = null;
+      }
+      directorPill.classList.remove("open");
+      if (showDock) scenarioDock.classList.remove("hidden");
+    }
+
+    function waitInterruptible(ms, token) {
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          if (skipWaitResolver === done) skipWaitResolver = null;
+          resolve();
+        }, ms);
+        function done() {
+          clearTimeout(timer);
+          if (skipWaitResolver === done) skipWaitResolver = null;
+          resolve();
+        }
+        skipWaitResolver = done;
+        if (token !== demoToken) done();
+      });
+    }
+
+    async function waitForWaveFinish(token, holdMs = 2400) {
+      const deadline = performance.now() + 9000;
+      while (token === demoToken && !anim.finished && performance.now() < deadline) {
+        await waitInterruptible(120, token);
+      }
+      if (token === demoToken) {
+        await waitInterruptible(holdMs, token);
+      }
+    }
+
+    async function fetchDemoPair() {
+      const res = await fetch("/api/random-pair?cross_as=true");
+      if (!res.ok) throw new Error("No demo pair available");
+      return res.json();
+    }
+
+    async function runFullShowcase() {
+      const token = ++demoToken;
+      demoRunning = true;
+      clearOutages(false);
+      avoidAsSelect.value = "";
+      preferAsSelect.value = "";
+      tier1Check.checked = false;
+      valleyFreeCheck.checked = true;
+      ttlInput.value = "16";
+
+      try {
+        setDirector(
+          0,
+          "OVERVIEW · WIKIPEDIA AS TOPOLOGY",
+          "Every dot is a Wikipedia article mapped via <strong>C++ mmap CSR</strong> and partitioned into <strong>Autonomous Systems</strong>. Starting live routing demo..."
+        );
+        const pair = await fetchDemoPair();
+        await waitInterruptible(1800, token);
+        if (token !== demoToken) return;
+
+        startInput.value = pair.start.title;
+        targetInput.value = pair.target.title;
+
+        // ACT 1: Exact Bidirectional BFS
+        algoSelect.value = "bidirectional_bfs";
+        syncAlgoUI();
+        setDirector(
+          0,
+          "ACT 1 / 3 · C++ EXACT BIDIRECTIONAL BFS",
+          `Finding the exact shortest hyperlink path from <strong>${escapeHtml(pair.start.title)}</strong> to <strong>${escapeHtml(pair.target.title)}</strong> by colliding two frontiers in C++17.`
+        );
+        await runSearch();
+        if (token !== demoToken) return;
+        await waitForWaveFinish(token, 2500);
+        if (token !== demoToken) return;
+
+        if (trace && trace.stats) {
+          const bi = trace.stats.bidirectional_bfs;
+          const bfs = trace.stats.bfs;
+          const ratio = (bfs.visited_nodes / Math.max(1, bi.visited_nodes)).toFixed(1);
+          setDirector(
+            0,
+            "ACT 1 / 3 · VERIFIED EXACTNESS",
+            `Verified <strong>${bi.hops}-hop</strong> path in <strong>${bi.elapsed_us} µs</strong> — exploring <strong>${ratio}x fewer nodes</strong> than standard BFS (${bi.visited_nodes.toLocaleString()} vs ${bfs.visited_nodes.toLocaleString()}).`
+          );
+          await waitInterruptible(2600, token);
+          if (token !== demoToken) return;
+        }
+
+        // ACT 2: Gao-Rexford BGP + OSPF Policy Router
+        algoSelect.value = "bgp_policy";
+        syncAlgoUI();
+        setDirector(
+          1,
+          "ACT 2 / 3 · GAO-REXFORD BGP + OSPF ROUTING",
+          `Routing the <strong>same pair</strong> like the real Internet: BGP picks a <strong>Valley-Free AS_PATH</strong> while OSPF steers inside each Autonomous System across <strong>ASBR</strong> border links.`
+        );
+        await runSearch();
+        if (token !== demoToken) return;
+        await waitForWaveFinish(token, 2600);
+        if (token !== demoToken) return;
+
+        // ACT 3: Live Fiber Cut & Reconvergence
+        if (trace && trace.found && trace.path && trace.path.length > 2) {
+          let cutIdx = 0;
+          for (let i = 0; i + 1 < trace.path.length; i++) {
+            if (trace.path[i].asn !== trace.path[i + 1].asn) {
+              cutIdx = i;
+              break;
+            }
+          }
+          const uNode = trace.path[cutIdx];
+          const vNode = trace.path[cutIdx + 1];
+
+          setDirector(
+            2,
+            "ACT 3 / 3 · LIVE FIBER CUT & FAILOVER",
+            `Injecting a live link cut on <strong>${escapeHtml(uNode.title)} → ${escapeHtml(vNode.title)}</strong> to trigger real-time OSPF rerouting / BGP RIB withdrawal...`
+          );
+          outages.cutEdges.set(`${uNode.id}-${vNode.id}`, {
+            u: uNode.id,
+            v: vNode.id,
+            label: `${uNode.title} -> ${vNode.title}`,
+          });
+          renderOutageChips();
+          await runSearch();
+          if (token !== demoToken) return;
+          await waitForWaveFinish(token, 2600);
+          if (token !== demoToken) return;
+
+          const outcome = trace.found && trace.reconvergence
+            ? `Reconverged via <strong>${trace.reconvergence.as_path_changed ? "BGP RIB Failover" : "OSPF Fast Reroute"}</strong> (${trace.reconvergence.pre_outage_hops} → ${trace.reconvergence.post_outage_hops} hops). Click any hop to inspect Wikipedia summaries or try a scenario below.`
+            : `Outage severed the only reachable route — BGP withdrew the path cleanly. Click <strong>Restore All</strong> or any scenario below to experiment.`;
+
+          setDirector(2, "DEMO COMPLETE · READY TO EXPLORE", outcome);
+          dBars[2].classList.remove("active");
+          dBars[2].classList.add("done");
+          await waitInterruptible(3800, token);
+        }
+      } catch (e) {
+        // Yield gracefully to interactive exploration
+      } finally {
+        if (token === demoToken) stopDemo(true);
+      }
+    }
+
+    async function runSingleScenario(kind) {
+      stopDemo(false);
+      clearOutages(false);
+      avoidAsSelect.value = "";
+      preferAsSelect.value = "";
+      tier1Check.checked = false;
+      valleyFreeCheck.checked = true;
+      ttlInput.value = "16";
+
+      if (kind === "tour") {
+        runFullShowcase();
+        return;
+      }
+
+      if (!startInput.value.trim() || !targetInput.value.trim()) {
+        const pair = await fetchDemoPair();
+        startInput.value = pair.start.title;
+        targetInput.value = pair.target.title;
+      }
+
+      if (kind === "bibfs") {
+        algoSelect.value = "bidirectional_bfs";
+        syncAlgoUI();
+        await runSearch();
+      } else if (kind === "bgp") {
+        algoSelect.value = "bgp_policy";
+        syncAlgoUI();
+        await runSearch();
+      } else if (kind === "cut") {
+        algoSelect.value = "bgp_policy";
+        syncAlgoUI();
+        if (!trace || trace.algorithm !== "bgp_policy" || !trace.found || trace.path.length < 2) {
+          await runSearch();
+        }
+        if (trace && trace.found && trace.path.length >= 2) {
+          const u = trace.path[0], v = trace.path[1];
+          outages.cutEdges.set(`${u.id}-${v.id}`, { u: u.id, v: v.id, label: `${u.title} -> ${v.title}` });
+          renderOutageChips();
+          await runSearch();
+        }
+      } else if (kind === "ttl") {
+        algoSelect.value = "bgp_policy";
+        ttlInput.value = "2";
+        syncAlgoUI();
+        await runSearch();
+      }
+      scenarioDock.classList.remove("hidden");
+    }
+
+    directorNextBtn.addEventListener("click", () => {
+      if (skipWaitResolver) skipWaitResolver();
+    });
+    directorStopBtn.addEventListener("click", () => stopDemo(true));
+
+    scenarioDock.addEventListener("click", (e) => {
+      const btn = e.target.closest(".scenario-chip");
+      if (btn) runSingleScenario(btn.dataset.demo);
+    });
+
+    [startInput, targetInput, algoSelect, runBtn, randomBtn, galaxyBtn, shareBtn].forEach((el) => {
+      el.addEventListener("pointerdown", () => {
+        if (demoRunning) stopDemo(true);
+      });
+    });
+    canvas.addEventListener("mousedown", () => {
+      if (demoRunning) stopDemo(true);
+    });
+
+    function hydrateFromUrl() {
+      const p = new URLSearchParams(window.location.search);
+      const from = p.get("from");
+      const to = p.get("to");
+      if (!from || !to) return false;
+
+      startInput.value = from.replace(/_/g, " ");
+      targetInput.value = to.replace(/_/g, " ");
+
+      const m = p.get("mode");
+      const modeMap = {
+        bgp: "bgp_policy",
+        bgp_policy: "bgp_policy",
+        bibfs: "bidirectional_bfs",
+        bidirectional_bfs: "bidirectional_bfs",
+        bfs: "bfs",
+      };
+      if (m && modeMap[m]) algoSelect.value = modeMap[m];
+
+      if (p.has("ttl")) ttlInput.value = p.get("ttl");
+      if (p.has("vf")) valleyFreeCheck.checked = p.get("vf") !== "0";
+      if (p.has("t1")) tier1Check.checked = p.get("t1") === "1";
+      if (p.has("avoid")) avoidAsSelect.value = p.get("avoid");
+      if (p.has("prefer")) preferAsSelect.value = p.get("prefer");
+
+      if (p.get("cuts")) {
+        for (const item of p.get("cuts").split(",")) {
+          const [u, v] = item.split("-").map(Number);
+          if (!Number.isNaN(u) && !Number.isNaN(v)) {
+            outages.cutEdges.set(`${u}-${v}`, { u, v, label: `#${u} -> #${v}` });
+          }
+        }
+      }
+      if (p.get("down")) {
+        for (const idStr of p.get("down").split(",")) {
+          const id = Number(idStr);
+          if (!Number.isNaN(id)) {
+            outages.failedNodes.set(id, { id, label: `Router #${id}` });
+          }
+        }
+      }
+      if (p.get("pcuts")) {
+        for (const item of p.get("pcuts").split(",")) {
+          const [a, b] = item.split("-").map(Number);
+          if (!Number.isNaN(a) && !Number.isNaN(b)) {
+            outages.cutAsLinks.set(`${a}-${b}`, { a, b, label: `AS-${a} -> AS-${b}` });
+          }
+        }
+      }
+
+      renderOutageChips();
+      syncAlgoUI();
+      return true;
+    }
+
+    initData().then(() => {
+      if (hydrateFromUrl()) {
+        scenarioDock.classList.remove("hidden");
+        runSearch();
+      } else if (!sessionStorage.getItem("nexus_demo_seen")) {
+        sessionStorage.setItem("nexus_demo_seen", "1");
+        runFullShowcase();
+      } else {
+        scenarioDock.classList.remove("hidden");
+      }
+    });
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

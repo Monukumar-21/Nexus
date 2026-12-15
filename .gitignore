@@ -1,0 +1,23 @@
+# Python environments & caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# C++ build artifacts & compiled extensions
+build/
+cpp_engine/*.so
+cpp_engine/nexus_cli
+benchmarks/cache_locality_bench
+
+# Raw Wikipedia dumps & compiled binary graph snapshots
+data/raw_dumps/*.sql.gz
+data/compiled_graph/*.bin
+data/compiled_graph/*.sqlite
+data/compiled_graph/*.json
+*.tar.gz
+
+# Editor & OS files
+.vscode/
+.DS_Store
+*.log
