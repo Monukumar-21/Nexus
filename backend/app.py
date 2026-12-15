@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -601,6 +602,11 @@ class GraphStore:
         }
 
 app = FastAPI(title="Project Nexus — Mini-Internet Hyperlink Hopper")
+app.mount(
+    "/static",
+    StaticFiles(directory=PROJECT_ROOT / "frontend"),
+    name="frontend",
+)
 store = GraphStore()
 fib_cache = BoundedLRUCache(capacity=256)
 summary_cache = BoundedLRUCache(capacity=512)
